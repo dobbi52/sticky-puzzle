@@ -335,9 +335,12 @@ function drawCell(i){
   const selected = i === cursor; let fg = BLACK;
   if (selected){ fillRect(x+3,y+3,CS-5,CS-5,BLACK); fg = WHITE; }
   const v = game.value[i];
+  if (v && !selected && cursor >= 0 && game.value[cursor] === v){   // 같은 숫자: 옅은 점무늬 바탕
+    ctx.fillStyle = BLACK;
+    for (let py = y+3; py < y+CS-2; py += 2) for (let px = x+3 + (((py-y)/2|0)%2)*2; px < x+CS-2; px += 4) ctx.fillRect(px, py, 1, 1);
+  }
   if (v){
     font(isGiven(i) ? 'CellBold' : 'Cell'); text(String(v), x+CS/2+1, y+CS/2+1, 'MC', fg);
-    if (!selected && cursor >= 0 && game.value[cursor] === v) fillRect(x+15, y+CS-8, CS-29, 3, BLACK);
     if (hasConflict(i)){ ctx.strokeStyle = fg; ctx.lineWidth = 3; ctx.strokeRect(x+6.5, y+6.5, CS-12, CS-12); }
   } else if (game.notes[i]){
     font('Note');

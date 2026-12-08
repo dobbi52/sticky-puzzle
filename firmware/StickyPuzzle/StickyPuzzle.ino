@@ -386,12 +386,14 @@ static void drawCell(int i) {
   }
   uint8_t v = g.value[i];
   char s[2] = {0, 0};
+  // 고른 칸과 같은 숫자는 옅은 점무늬 바탕
+  if (v && !selected && cursor >= 0 && g.value[cursor] == v)
+    for (int py = y + 3; py < y + CS - 2; py += 2)
+      for (int px = x + 3 + ((py - y) / 2) % 2 * 2; px < x + CS - 2; px += 4) display.drawPixel(px, py, BLACK);
   if (v) {
     s[0] = '0' + v;
     font(sudoku::isGiven(i) ? CellBold : Cell);
     text(s, x + CS / 2 + 1, y + CS / 2 + 1, MC_DATUM, fg);
-    // 고른 칸과 같은 숫자에 밑줄
-    if (!selected && cursor >= 0 && g.value[cursor] == v) display.fillRect(x + 15, y + CS - 8, CS - 29, 3, BLACK);
     // 같은 줄·칸·상자에서 겹치는 숫자는 칸 안쪽에 굵은 테두리 (주어진 숫자도 함께)
     if (sudoku::hasConflict(i))
       for (int t = 0; t < 3; t++) display.drawRect(x + 5 + t, y + 5 + t, CS - 9 - 2 * t, CS - 9 - 2 * t, fg);
