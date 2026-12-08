@@ -363,8 +363,12 @@ static void drawSudokuInfo() {
   display.fillRect(0, STATUS_H, W, BY - STATUS_H - 2, WHITE);
   char buf[32];
   font(Small);
-  text(sudoku::levelName(sudoku::game.level), 18, (STATUS_H + BY) / 2, ML_DATUM);
-  if (memoMode) text("메모 켬", W / 2, (STATUS_H + BY) / 2, MC_DATUM);
+  char left[32];
+  snprintf(left, sizeof left, "%s%s", sudoku::levelName(sudoku::game.level), memoMode ? " · 메모 켬" : "");
+  text(left, 18, (STATUS_H + BY) / 2, ML_DATUM);
+  bool conflict = false;
+  for (int i = 0; i < 81 && !conflict; i++) conflict = sudoku::hasConflict(i);
+  if (conflict) text("겹치는 숫자 있음", W / 2 + 30, (STATUS_H + BY) / 2, MC_DATUM);
   snprintf(buf, sizeof buf, "%lu분", (unsigned long)(sudokuElapsedSec() / 60));
   text(buf, W - 18, (STATUS_H + BY) / 2, MR_DATUM);
 }
@@ -388,9 +392,9 @@ static void drawCell(int i) {
     text(s, x + CS / 2 + 1, y + CS / 2 + 1, MC_DATUM, fg);
     // 고른 칸과 같은 숫자에 밑줄
     if (!selected && cursor >= 0 && g.value[cursor] == v) display.fillRect(x + 15, y + CS - 8, CS - 29, 3, BLACK);
-    // 겹치는 숫자에 모서리 표시
-    if (!sudoku::isGiven(i) && sudoku::hasConflict(i))
-      display.fillTriangle(x + CS - 14, y + 3, x + CS - 3, y + 3, x + CS - 3, y + 14, fg);
+    // 같은 줄·칸·상자에서 겹치는 숫자는 칸 안쪽에 굵은 테두리 (주어진 숫자도 함께)
+    if (sudoku::hasConflict(i))
+      for (int t = 0; t < 3; t++) display.drawRect(x + 5 + t, y + 5 + t, CS - 9 - 2 * t, CS - 9 - 2 * t, fg);
   } else if (g.notes[i]) {
     font(Note);
     for (int n = 1; n <= 9; n++) {
