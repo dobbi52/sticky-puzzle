@@ -53,7 +53,7 @@ static void gRecordSolve() {
   else futoshiki::recordSolve(gLevel(), gElapsed());
 }
 static const char* gTitle() { return curGame == 0 ? "스도쿠" : "후토시키"; }
-static const uint16_t* gIcon() { return curGame == 0 ? ICON_SUDOKU : ICON_FUTOSHIKI; }
+static const uint32_t* gIcon() { return curGame == 0 ? ICON_SUDOKU : ICON_FUTOSHIKI; }
 static Screen gPlay() { return curGame == 0 ? Screen::Sudoku : Screen::Futoshiki; }
 static bool isPlay() { return screen == Screen::Sudoku || screen == Screen::Futoshiki; }
 
@@ -167,14 +167,14 @@ static void drawHome() {
 // =====================================================================
 // 목록 화면 (메뉴 · 퍼즐 · 설정)
 // =====================================================================
-struct Item { const char* label; char sub[40]; bool enabled; const uint16_t* icon; };
+struct Item { const char* label; char sub[40]; bool enabled; const uint32_t* icon; };
 static Item items[8];
 static int itemCount = 0;
 static int itemH = 92, itemGap = 14;
 constexpr int LIST_X = 20, LIST_Y = 70, LIST_W = W - 40;
 
 static void setItem(int i, const char* label, const char* sub, bool enabled = true,
-                    const uint16_t* icon = nullptr) {
+                    const uint32_t* icon = nullptr) {
   items[i].label = label;
   items[i].icon = icon;
   snprintf(items[i].sub, sizeof items[i].sub, "%s", sub ? sub : "");
@@ -210,11 +210,11 @@ static void buildItems() {
 
 static int itemY(int i) { return LIST_Y + i * (itemH + itemGap); }
 
-// 16x16 아이콘을 scale배로 그림
-static void drawIcon(const uint16_t* ic, int x, int y, int scale, uint16_t color) {
-  for (int r = 0; r < 16; r++)
-    for (int c = 0; c < 16; c++)
-      if (ic[r] & (0x8000 >> c)) display.fillRect(x + c * scale, y + r * scale, scale, scale, color);
+// 32x32 아이콘을 scale배로 그림
+static void drawIcon(const uint32_t* ic, int x, int y, int scale, uint16_t color) {
+  for (int r = 0; r < 32; r++)
+    for (int c = 0; c < 32; c++)
+      if (ic[r] & (0x80000000UL >> c)) display.fillRect(x + c * scale, y + r * scale, scale, scale, color);
 }
 
 static void drawItem(int i) {
@@ -226,8 +226,8 @@ static void drawItem(int i) {
   else box(LIST_X, y, LIST_W, itemH, false, 8, items[i].enabled ? 2 : 1);
   int tx = LIST_X + 24;
   if (items[i].icon) {
-    drawIcon(items[i].icon, LIST_X + 20, y + (itemH - 48) / 2, 3, fg);
-    tx = LIST_X + 86;
+    drawIcon(items[i].icon, LIST_X + 16, y + (itemH - 64) / 2, 2, fg);
+    tx = LIST_X + 96;
   }
   font(Ui);
   text(items[i].label, tx, y + itemH / 2, ML_DATUM, fg);
@@ -334,7 +334,7 @@ static void drawShItem(int i) {
 static void drawGameHome() {
   clear();
   drawStatus(gTitle());
-  drawIcon(gIcon(), W / 2 - 32, 66, 4, BLACK);
+  drawIcon(gIcon(), W / 2 - 32, 68, 2, BLACK);
   drawShItem(0);
   font(Small);
   text("새 게임", LIST_X + 4, SH_NEW_Y - 34);
