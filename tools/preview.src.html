@@ -8,14 +8,14 @@
 <style>
 /*FONTS*/
 html,body{margin:0;background:#2b2b2a;color:#e8e6df;font-family:G11,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-body{display:flex;flex-direction:column;align-items:center;min-height:100vh;box-sizing:border-box;padding:14px 8px 24px}
+body{display:flex;flex-direction:column;align-items:center;min-height:100vh;box-sizing:border-box;padding:14px 4px 24px;overflow-x:hidden}
 .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;margin-bottom:14px;font-size:15px}
 .bar button{font:inherit;font-size:15px;background:#3c3c3a;color:#e8e6df;border:1px solid #5b5b58;border-radius:8px;padding:7px 12px}
 .bar button.on{background:#e8e6df;color:#1b1b1a}
-.device{display:flex;align-items:center;background:#4a4a47;border-radius:22px;padding:14px 10px 14px 14px;gap:10px;box-shadow:0 0 0 1px #5d5d59 inset}
+.device{display:flex;align-items:center;background:#4a4a47;border-radius:18px;padding:10px 6px 10px 10px;gap:6px;max-width:100%;box-sizing:border-box;box-shadow:0 0 0 1px #5d5d59 inset}
 canvas{display:block;background:#efeee8;border-radius:3px;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none}
 .btns{display:flex;flex-direction:column;gap:12px}
-.btns button{width:34px;height:46px;border-radius:9px;border:none;background:#6e6e6a;color:#efeee8;font-size:15px;touch-action:none;font-family:G11}
+.btns button{width:30px;height:46px;border-radius:9px;border:none;background:#6e6e6a;color:#efeee8;font-size:15px;touch-action:none;font-family:G11}
 .btns button:active{background:#8d8d88}
 .note{max-width:420px;font-size:14px;line-height:1.6;color:#b9b7af;margin-top:16px;text-align:center}
 </style>
@@ -229,7 +229,7 @@ function buildItems(){
   else if (screen === 'PuzzleList'){
     itemH = 82; itemGap = 12;
     const can = game.active && !game.solved;
-    items = [ can ? {l:'스도쿠 이어 하기', s:`${LEVEL_NAMES[game.level]} · ${Math.floor(game.elapsed/60)}분`, en:true} : {l:'스도쿠 이어 하기', s:'진행 중인 판 없음', en:false} ];
+    items = [ can ? {l:'스도쿠 이어 하기', s:`${LEVEL_NAMES[game.level]} · ${Math.floor(game.elapsed/60)}분`, en:true} : {l:'스도쿠 이어 하기', s:'없음', en:false} ];
     for (let lv = 0; lv < 3; lv++) items.push({ l:'스도쿠 새 게임', s: pendingNew === lv ? '한 번 더 누르면 시작' : LEVEL_NAMES[lv], en:true });
     items.push({l:'후토시키', s:'준비 중', en:false}, {l:'켄켄', s:'준비 중', en:false});
   } else if (screen === 'Settings'){
@@ -478,8 +478,9 @@ document.addEventListener('keydown', e => {
 // 실제 기기: 화면 폭 약 52mm (480점, 235ppi). 휴대폰 CSS 1px ≈ 0.156mm로 잡아 약 333px.
 let sizeMode = store.get('sticky-size') || 'real';
 function applySize(){
-  const avail = Math.min(window.innerWidth - 90, (window.innerHeight - 110) * 0.6);
-  const w = sizeMode === 'real' ? 333 : Math.max(280, Math.min(avail, 480));
+  const avail = Math.min(window.innerWidth - 64, (window.innerHeight - 110) * 0.6);
+  const maxW = window.innerWidth - 64;  // 테두리와 버튼 자리
+  const w = Math.min(maxW, sizeMode === 'real' ? 333 : Math.max(280, Math.min(avail, 480)));
   cv.style.width = w + 'px'; cv.style.height = (w * H / W) + 'px';
   document.getElementById('sizeReal').classList.toggle('on', sizeMode === 'real');
   document.getElementById('sizeFit').classList.toggle('on', sizeMode !== 'real');

@@ -159,7 +159,7 @@ static void buildItems() {
       snprintf(sub, sizeof sub, "%s · %lu분", sudoku::levelName(g.level), (unsigned long)(g.elapsedSec / 60));
       setItem(0, "스도쿠 이어 하기", sub);
     } else {
-      setItem(0, "스도쿠 이어 하기", "진행 중인 판 없음", false);
+      setItem(0, "스도쿠 이어 하기", "없음", false);
     }
     for (int lv = 0; lv < 3; lv++) {
       const char* s = sudoku::levelName(lv);
