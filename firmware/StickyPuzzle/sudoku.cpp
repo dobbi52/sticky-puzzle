@@ -242,12 +242,12 @@ bool load() {
   return true;
 }
 
-Stats stats = {};
+GameStats stats = {};
 
 void loadStats() {
   Preferences p;
   if (!p.begin("sticky", true)) return;
-  Stats st;
+  GameStats st;
   if (p.getBytes("stats", &st, sizeof st) == sizeof st) stats = st;
   p.end();
 }

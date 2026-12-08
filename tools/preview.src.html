@@ -187,13 +187,117 @@ const hasConflict = i => game.value[i] && PEERS[i].some(j => game.value[j] === g
 const countPlaced = v => game.value.filter(x => x === v).length;
 function checkSolved(){ for (let i = 0; i < 81; i++) if (game.value[i] !== game.solution[i]) return false; game.solved = true; return true; }
 
+
+// ---------------------------------------------------------------- 후토시키 6x6
+const FN = 6, FCELLS = 36;
+let fgame = store.get('sticky-futo') || { active:false };
+let fstats = store.get('sticky-futo-stats') || { solved:[0,0,0], best:[0,0,0] };
+let fundo = [], fgroup = 0;
+function fSave(){ store.set('sticky-futo', fgame); }
+function fRecordSolve(lv, sec){ fstats.solved[lv]++; if (!fstats.best[lv] || sec < fstats.best[lv]) fstats.best[lv] = sec; store.set('sticky-futo-stats', fstats); }
+// 부등호: 0 없음, 1 앞(왼쪽·위)이 작음, 2 앞이 큼. h[r*5+c] = (r,c)-(r,c+1), v[r*6+c] = (r,c)-(r+1,c)
+function fSolve(grid, h, v, limit, randomize){
+  const g = grid.slice(); const rM = new Array(FN).fill(0), cM = new Array(FN).fill(0);
+  for (let i = 0; i < FCELLS; i++) if (g[i]){ rM[(i/FN)|0] |= 1<<g[i]; cM[i%FN] |= 1<<g[i]; }
+  const ok = (s, a, b) => s === 1 ? a < b : a > b;
+  function fits(i, val){
+    const r = (i/FN)|0, c = i%FN;
+    if (c > 0 && h[r*5+c-1] && g[i-1] && !ok(h[r*5+c-1], g[i-1], val)) return false;
+    if (c < FN-1 && h[r*5+c] && g[i+1] && !ok(h[r*5+c], val, g[i+1])) return false;
+    if (r > 0 && v[(r-1)*FN+c] && g[i-FN] && !ok(v[(r-1)*FN+c], g[i-FN], val)) return false;
+    if (r < FN-1 && v[r*FN+c] && g[i+FN] && !ok(v[r*FN+c], val, g[i+FN])) return false;
+    return true;
+  }
+  let count = 0, first = null;
+  (function search(){
+    let best = -1, bestC = 99, bestList = null;
+    for (let i = 0; i < FCELLS; i++){
+      if (g[i]) continue;
+      const used = rM[(i/FN)|0] | cM[i%FN], list = [];
+      for (let val = 1; val <= FN; val++) if (!(used & (1<<val)) && fits(i, val)) list.push(val);
+      if (!list.length) return false;
+      if (list.length < bestC){ best = i; bestC = list.length; bestList = list; if (bestC === 1) break; }
+    }
+    if (best < 0){ count++; if (!first) first = g.slice(); return count >= limit; }
+    if (randomize) for (let k = bestList.length-1; k > 0; k--){ const j = Math.floor(Math.random()*(k+1)); [bestList[k],bestList[j]] = [bestList[j],bestList[k]]; }
+    const r = (best/FN)|0, c = best%FN;
+    for (const val of bestList){
+      const bit = 1<<val; g[best] = val; rM[r] |= bit; cM[c] |= bit;
+      if (search()) return true;
+      rM[r] &= ~bit; cM[c] &= ~bit; g[best] = 0;
+    }
+    return false;
+  })();
+  return { count, first };
+}
+function fNewGame(level){
+  const full = fSolve(new Array(FCELLS).fill(0), new Array(30).fill(0), new Array(30).fill(0), 1, true).first;
+  const h = [], v = [];
+  for (let r = 0; r < FN; r++) for (let c = 0; c < FN-1; c++) h[r*5+c] = full[r*FN+c] < full[r*FN+c+1] ? 1 : 2;
+  for (let r = 0; r < FN-1; r++) for (let c = 0; c < FN; c++) v[r*FN+c] = full[r*FN+c] < full[(r+1)*FN+c] ? 1 : 2;
+  const puzzle = full.slice();
+  const keepGiven = [4,2,0][level], keepSigns = [32,24,0][level];
+  let givens = FCELLS;
+  for (const i of [...Array(FCELLS).keys()].sort(() => Math.random()-0.5)){
+    if (givens <= keepGiven) break;
+    const keep = puzzle[i]; puzzle[i] = 0;
+    if (fSolve(puzzle, h, v, 2, false).count !== 1) puzzle[i] = keep; else givens--;
+  }
+  let signs = 60;
+  for (const idx of [...Array(60).keys()].sort(() => Math.random()-0.5)){
+    if (signs <= keepSigns) break;
+    const arr = idx < 30 ? h : v, k = idx % 30, keep = arr[k]; arr[k] = 0;
+    if (fSolve(puzzle, h, v, 2, false).count !== 1) arr[k] = keep; else signs--;
+  }
+  fgame = { level, given: puzzle.slice(), value: puzzle.slice(), solution: full, notes: new Array(FCELLS).fill(0), h, v, elapsed: 0, solved: false, active: true };
+  fundo = []; fSave();
+}
+const fGiven = i => fgame.given[i] !== 0;
+function fRecord(i){ fundo.push({ i, v: fgame.value[i], n: fgame.notes[i], g: fgroup }); if (fundo.length > 200) fundo.shift(); }
+function fSetValue(i, val){
+  if (fGiven(i) || fgame.solved) return false;
+  fgroup++; fRecord(i);
+  if (fgame.value[i] === val){ fgame.value[i] = 0; return true; }
+  fgame.value[i] = val; fgame.notes[i] = 0;
+  const bit = 1<<val;
+  for (let j = 0; j < FCELLS; j++) if (j !== i && (fgame.notes[j] & bit) && ((j/FN|0) === (i/FN|0) || j%FN === i%FN)){ fRecord(j); fgame.notes[j] &= ~bit; }
+  return true;
+}
+function fToggleNote(i, val){ if (fGiven(i) || fgame.value[i] || fgame.solved) return false; fgroup++; fRecord(i); fgame.notes[i] ^= (1<<val); return true; }
+function fClear(i){ if (fGiven(i) || fgame.solved || (!fgame.value[i] && !fgame.notes[i])) return false; fgroup++; fRecord(i); fgame.value[i] = 0; fgame.notes[i] = 0; return true; }
+function fUndo(){
+  if (!fundo.length) return false;
+  const g = fundo[fundo.length-1].g;
+  while (fundo.length && fundo[fundo.length-1].g === g){ const e = fundo.pop(); fgame.value[e.i] = e.v; fgame.notes[e.i] = e.n; }
+  fgame.solved = false; return true;
+}
+function fConflict(i){ const val = fgame.value[i]; if (!val) return false; for (let j = 0; j < FCELLS; j++) if (j !== i && fgame.value[j] === val && ((j/FN|0) === (i/FN|0) || j%FN === i%FN)) return true; return false; }
+function fBad(sign, a, b){ return sign && a && b && (sign === 1 ? !(a < b) : !(a > b)); }
+const fHBad = k => fBad(fgame.h[k], fgame.value[((k/5)|0)*FN + k%5], fgame.value[((k/5)|0)*FN + k%5 + 1]);
+const fVBad = k => fBad(fgame.v[k], fgame.value[k], fgame.value[k+FN]);
+function fMistake(){ for (let i = 0; i < FCELLS; i++) if (fConflict(i)) return true; for (let k = 0; k < 30; k++) if (fHBad(k) || fVBad(k)) return true; return false; }
+const fCount = val => fgame.value.filter(x => x === val).length;
+function fCheckSolved(){ for (let i = 0; i < FCELLS; i++) if (fgame.value[i] !== fgame.solution[i]) return false; fgame.solved = true; return true; }
+
+// ---------------------------------------------------------------- 게임 공통 (curGame 기준)
+let curGame = store.get('sticky-last') || 0;
+const CG = () => curGame === 0 ? game : fgame;
+const CST = () => curGame === 0 ? stats : fstats;
+const gTitle = () => curGame === 0 ? '스도쿠' : '후토시키';
+const gIcon = () => curGame === 0 ? ICONS.sudoku : ICONS.futoshiki;
+const gPlay = () => curGame === 0 ? 'Sudoku' : 'Futoshiki';
+const gSave = () => curGame === 0 ? saveGame() : fSave();
+const gNew = lv => curGame === 0 ? newGame(lv) : fNewGame(lv);
+
 // ---------------------------------------------------------------- 화면 상태
 let screen = 'Home', sel = -1, cursor = -1, memoMode = false, pendingNew = -1, enterMs = 0, powered = true;
 const STATUS_H = 46;
-function elapsedSec(){ return game.elapsed + (screen === 'Sudoku' && !game.solved ? Math.floor((Date.now()-enterMs)/1000) : 0); }
-function pauseTimer(){ if (screen === 'Sudoku' && game.active && !game.solved){ game.elapsed += Math.floor((Date.now()-enterMs)/1000); enterMs = Date.now(); } }
+const isPlay = (s = screen) => s === 'Sudoku' || s === 'Futoshiki';
+function elapsedSec(){ const g = CG(); return g.elapsed + (isPlay() && !g.solved ? Math.floor((Date.now()-enterMs)/1000) : 0); }
+function pauseTimer(){ const g = CG(); if (isPlay() && g.active && !g.solved){ g.elapsed += Math.floor((Date.now()-enterMs)/1000); enterMs = Date.now(); } }
 
-const TITLES = { Menu:'메뉴', Weather:'날씨', PuzzleList:'퍼즐', SudokuHome:'스도쿠', Sudoku:'스도쿠', Settings:'설정', TouchTest:'터치 확인' };
+const TITLES = { Menu:'메뉴', Weather:'날씨', PuzzleList:'퍼즐', Settings:'설정', TouchTest:'터치 확인' };
+const titleOf = () => (screen === 'GameHome' || isPlay()) ? gTitle() : (TITLES[screen] || '');
 function drawStatus(title){
   fillRect(0,0,W,STATUS_H,WHITE);
   const d = new Date();
@@ -223,9 +327,9 @@ function drawHome(){
   font('Small'); text('날씨는 다음 단계에서 연결합니다.', 24, 380); text('(진주 · 시간대별 · 주간)', 24, 414);
   hline(20,470,W-40,2);
   box(HC.x,HC.y,HC.w,HC.h,false,8,2);
-  const can = game.active && !game.solved;
+  const g = CG(), can = g.active && !g.solved;
   font('Ui'); text(can ? '이어 하기' : '새 퍼즐 시작', HC.x+24, HC.y+HC.h/2, 'ML');
-  if (can){ font('Small'); text(`스도쿠 · ${LEVEL_NAMES[game.level]} · ${Math.floor(game.elapsed/60)}분`, HC.x+HC.w-24, HC.y+HC.h/2, 'MR'); }
+  if (can){ font('Small'); text(`${gTitle()} · ${LEVEL_NAMES[g.level]} · ${Math.floor(g.elapsed/60)}분`, HC.x+HC.w-24, HC.y+HC.h/2, 'MR'); }
   font('Small'); text('화면을 누르면 메뉴', W/2, 752, 'TC');
 }
 
@@ -237,7 +341,7 @@ function buildItems(){
   else if (screen === 'PuzzleList'){
     itemH = 92; itemGap = 14;
     items = [ {l:'스도쿠', s: game.active && !game.solved ? LEVEL_NAMES[game.level]+' 진행 중' : '', en:true, ic:ICONS.sudoku},
-              {l:'후토시키', s:'준비 중', en:false, ic:ICONS.futoshiki}, {l:'켄켄', s:'준비 중', en:false, ic:ICONS.kenken} ];
+              {l:'후토시키', s: fgame.active && !fgame.solved ? LEVEL_NAMES[fgame.level]+' 진행 중' : '', en:true, ic:ICONS.futoshiki}, {l:'켄켄', s:'준비 중', en:false, ic:ICONS.kenken} ];
   } else if (screen === 'Settings'){
     itemH = 92; itemGap = 14;
     items = [{l:'시간 맞추기',s:'폰 시간 사용',en:true},{l:'화면 깨끗하게',s:'잔상 지우기',en:true},{l:'터치 확인',s:'누른 곳 표시',en:true},{l:'전원 끄기',s:'▲▼ 함께 3초도 됨',en:true}];
@@ -254,7 +358,7 @@ function drawItem(i){
   if (it.s){ font('Small'); text(it.s, LIST.x+LIST.w-24, y+itemH/2, 'MR', fg); }
 }
 function drawList(){
-  clear(); drawStatus(TITLES[screen]); buildItems();
+  clear(); drawStatus(titleOf()); buildItems();
   items.forEach((_,i) => drawItem(i));
   if (screen === 'Settings'){
     const y = itemY(items.length)+10; font('Small');
@@ -273,7 +377,7 @@ function drawWeather(){
 
 // 스도쿠 첫 화면
 const SH = { contY:150, contH:92, newY:304, newH:92, newW:138, gap:13 };
-const canContinue = () => game.active && !game.solved;
+const canContinue = () => CG().active && !CG().solved;
 function shRect(i){ return i === 0 ? [LIST.x, SH.contY, LIST.w, SH.contH] : [LIST.x + (i-1)*(SH.newW+SH.gap), SH.newY, SH.newW, SH.newH]; }
 function drawShItem(i){
   const [x,y,w,h] = shRect(i), focus = i === sel, fg = focus ? WHITE : BLACK, en = i !== 0 || canContinue();
@@ -281,14 +385,14 @@ function drawShItem(i){
   if (focus) box(x,y,w,h,true,8); else box(x,y,w,h,false,8,en?2:1);
   if (i === 0){
     font('Ui'); text('이어 하기', x+24, y+h/2, 'ML', fg);
-    font('Small'); text(canContinue() ? `${LEVEL_NAMES[game.level]} · ${Math.floor(game.elapsed/60)}분` : '진행 중인 판 없음', x+w-24, y+h/2, 'MR', fg);
+    font('Small'); text(canContinue() ? `${LEVEL_NAMES[CG().level]} · ${Math.floor(CG().elapsed/60)}분` : '진행 중인 판 없음', x+w-24, y+h/2, 'MR', fg);
   } else if (pendingNew === i-1){
     font('Small'); text('한 번 더', x+w/2, y+h/2-14, 'MC', fg); text('누르면 시작', x+w/2, y+h/2+14, 'MC', fg);
   } else { font('Ui'); text(LEVEL_NAMES[i-1], x+w/2, y+h/2, 'MC', fg); }
 }
-function drawSudokuHome(){
-  clear(); drawStatus('스도쿠');
-  drawIcon(ICONS.sudoku, W/2-32, 66, 4, BLACK);
+function drawGameHome(){
+  clear(); drawStatus(gTitle());
+  drawIcon(gIcon(), W/2-32, 66, 4, BLACK);
   drawShItem(0);
   font('Small'); text('새 게임', LIST.x+4, SH.newY-34);
   for (let i = 1; i <= 3; i++) drawShItem(i);
@@ -299,12 +403,13 @@ function drawSudokuHome(){
   for (let lv = 0; lv < 3; lv++){
     const ly = y + 72 + lv*40;
     text(LEVEL_NAMES[lv], LIST.x+4, ly, 'ML');
-    text(stats.solved[lv] ? `${stats.solved[lv]}판 · 가장 빠름 ${Math.ceil(stats.best[lv]/60)}분` : '아직 없음', LIST.x+LIST.w-4, ly, 'MR');
+    const st = CST();
+    text(st.solved[lv] ? `${st.solved[lv]}판 · 가장 빠름 ${Math.ceil(st.best[lv]/60)}분` : '아직 없음', LIST.x+LIST.w-4, ly, 'MR');
   }
   text('▲▼ 이동 · 가운데 선택 · 길게 뒤로', W/2, 752, 'TC');
 }
 function shActivate(i){
-  if (i === 0){ if (canContinue()){ cursor = -1; go('Sudoku'); } return; }
+  if (i === 0){ if (canContinue()){ cursor = -1; go(gPlay()); } return; }
   if (i < 0) return;
   const lv = i-1;
   if (canContinue() && pendingNew !== lv){ pendingNew = lv; for (let k = 1; k <= 3; k++) drawShItem(k); present('part'); return; }
@@ -375,7 +480,7 @@ function drawSolvedBanner(){
   const x = 50, y = 250, w = 380, h = 200;
   fillRect(x,y,w,h,WHITE); box(x,y,w,h,false,12,4);
   font('Big'); text('완성!', W/2, y+56, 'MC');
-  font('Ui'); text(`걸린 시간 ${Math.floor(game.elapsed/60)}분`, W/2, y+112, 'MC');
+  font('Ui'); text(`걸린 시간 ${Math.floor(CG().elapsed/60)}분`, W/2, y+112, 'MC');
   font('Small'); text('화면을 누르면 돌아갑니다', W/2, y+160, 'MC');
 }
 function drawSudoku(){ clear(); drawStatus('스도쿠'); drawSudokuInfo(); drawBoard(); drawPad(); if (game.solved) drawSolvedBanner(); }
@@ -395,27 +500,120 @@ function touchMark(x,y){
 }
 
 function message(l1, l2){
-  clear(); drawStatus(TITLES[screen] || '');
+  clear(); drawStatus(titleOf());
   font('Ui'); text(l1, W/2, 360, 'MC');
   if (l2){ font('Small'); text(l2, W/2, 410, 'MC'); }
   present('screen');
 }
 
+
+// 후토시키 화면
+const FC = 50, FG = 26, FB_W = FN*FC + (FN-1)*FG, FBX = (W - FB_W)/2, FBY = 90;
+const FPAD = { y:540, w:107, h:70 }, FACT_Y = FPAD.y + 2*(FPAD.h + PAD.gap);
+const fX = c => FBX + c*(FC+FG), fY = r => FBY + r*(FC+FG);
+function drawFutoInfo(){
+  fillRect(0,STATUS_H,W,FBY-STATUS_H-2,WHITE);
+  font('Small'); const my = (STATUS_H+FBY)/2;
+  text(LEVEL_NAMES[fgame.level] + (memoMode ? ' · 메모 켬' : ''), 18, my, 'ML');
+  if (fMistake()) text('틀린 곳 있음', W/2+30, my, 'MC');
+  text(Math.floor(elapsedSec()/60)+'분', W-18, my, 'MR');
+}
+function drawFutoCell(i){
+  const x = fX(i%FN), y = fY((i/FN)|0), selected = i === cursor, fg = selected ? WHITE : BLACK;
+  fillRect(x,y,FC,FC, selected ? BLACK : WHITE);
+  if (!selected){ ctx.strokeStyle = BLACK; ctx.lineWidth = 2; ctx.strokeRect(x+1,y+1,FC-2,FC-2); }
+  const v = fgame.value[i];
+  if (v && !selected && cursor >= 0 && fgame.value[cursor] === v){
+    ctx.fillStyle = BLACK;
+    for (let py = y+4; py < y+FC-3; py += 2) for (let px = x+4 + (((py-y)/2|0)%2)*2; px < x+FC-3; px += 4) ctx.fillRect(px, py, 1, 1);
+  }
+  if (v){
+    font(fGiven(i) ? 'CellBold' : 'Cell'); text(String(v), x+FC/2+1, y+FC/2+1, 'MC', fg);
+    if (fConflict(i)){ ctx.strokeStyle = fg; ctx.lineWidth = 3; ctx.strokeRect(x+5.5, y+5.5, FC-11, FC-11); }
+  } else if (fgame.notes[i]){
+    font('Note');
+    for (let n = 1; n <= FN; n++) if (fgame.notes[i] & (1<<n)) text(String(n), x+10+((n-1)%3)*15, y+15+(((n-1)/3)|0)*20, 'MC', fg);
+  }
+}
+// 꺾쇠: 0 '<', 1 '>', 2 위가 작음, 3 위가 큼
+function chevron(cx, cy, dir, color){
+  const P = [[[7,-11],[-6,0],[7,11]], [[-7,-11],[6,0],[-7,11]], [[-11,7],[0,-6],[11,7]], [[-11,-7],[0,6],[11,-7]]][dir];
+  ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.lineJoin = 'miter'; ctx.lineCap = 'square';
+  ctx.beginPath(); ctx.moveTo(cx+P[0][0], cy+P[0][1]); ctx.lineTo(cx+P[1][0], cy+P[1][1]); ctx.lineTo(cx+P[2][0], cy+P[2][1]); ctx.stroke();
+}
+function drawFutoBoard(){
+  fillRect(FBX-4, FBY-4, FB_W+8, FB_W+8, WHITE);
+  for (let i = 0; i < FCELLS; i++) drawFutoCell(i);
+  for (let r = 0; r < FN; r++) for (let c = 0; c < FN-1; c++){
+    const k = r*5+c; if (!fgame.h[k]) continue;
+    const cx = fX(c)+FC+FG/2, cy = fY(r)+FC/2, bad = fHBad(k);
+    if (bad) fillRect(cx-13, cy-17, 26, 34, BLACK);
+    chevron(cx, cy, fgame.h[k] === 1 ? 0 : 1, bad ? WHITE : BLACK);
+  }
+  for (let r = 0; r < FN-1; r++) for (let c = 0; c < FN; c++){
+    const k = r*FN+c; if (!fgame.v[k]) continue;
+    const cx = fX(c)+FC/2, cy = fY(r)+FC+FG/2, bad = fVBad(k);
+    if (bad) fillRect(cx-17, cy-13, 34, 26, BLACK);
+    chevron(cx, cy, fgame.v[k] === 1 ? 2 : 3, bad ? WHITE : BLACK);
+  }
+}
+const fPadRect = k => [PAD.x + (k%4)*(FPAD.w+PAD.gap), FPAD.y + ((k/4)|0)*(FPAD.h+PAD.gap), k === 6 ? FPAD.w*2+PAD.gap : FPAD.w];
+function drawFutoPad(){
+  fillRect(0,FPAD.y-4,W,FACT_Y+ACT_H+4-(FPAD.y-4),WHITE);
+  for (let k = 0; k < 7; k++){
+    const [x,y,w] = fPadRect(k);
+    if (k < 6){ box(x,y,w,FPAD.h,false,8,2); font('CellBold'); text(String(k+1), x+w/2, y+FPAD.h/2, 'MC'); if (fCount(k+1) >= FN) fillRect(x+20, y+FPAD.h/2, w-40, 3, BLACK); }
+    else { box(x,y,w,FPAD.h,memoMode,8,2); font('Ui'); text('메모', x+w/2, y+FPAD.h/2, 'MC', memoMode ? WHITE : BLACK); }
+  }
+  font('Ui');
+  ['지우기','되돌리기','나가기'].forEach((s,k) => { const x = PAD.x + k*(ACT_W+PAD.gap); box(x,FACT_Y,ACT_W,ACT_H,false,8,2); text(s, x+ACT_W/2, FACT_Y+ACT_H/2, 'MC'); });
+}
+function drawFuto(){ clear(); drawStatus('후토시키'); drawFutoInfo(); drawFutoBoard(); drawFutoPad(); if (fgame.solved) drawSolvedBanner(); }
+function refreshFutoBody(){
+  drawFutoInfo(); drawFutoBoard(); drawFutoPad();
+  let just = false;
+  if (!fgame.solved && fCheckSolved()){ fgame.elapsed += Math.floor((Date.now()-enterMs)/1000); just = true; fRecordSolve(fgame.level, fgame.elapsed); }
+  if (fgame.solved) drawSolvedBanner();
+  present(just ? 'full' : 'part');
+  fSave();
+}
+function futoAction(k){
+  if (k === 2){ go('GameHome'); return; }
+  if (k === 0 ? (cursor >= 0 && fClear(cursor)) : fUndo()) refreshFutoBody();
+}
+function futoTap(x,y){
+  if (fgame.solved){ go('GameHome'); return; }
+  if (x >= FBX-FG/2 && x < FBX+FB_W+FG/2 && y >= FBY-FG/2 && y < FBY+FB_W+FG/2){
+    const c = Math.max(0, Math.min(FN-1, ((x-FBX+FG/2)/(FC+FG))|0)), r = Math.max(0, Math.min(FN-1, ((y-FBY+FG/2)/(FC+FG))|0));
+    cursor = r*FN+c; drawFutoBoard(); present('part'); return;
+  }
+  for (let k = 0; k < 7; k++){
+    const [px,py,pw] = fPadRect(k);
+    if (x >= px && x < px+pw && y >= py && y < py+FPAD.h){
+      if (k === 6){ memoMode = !memoMode; drawFutoInfo(); drawFutoPad(); present('part'); return; }
+      if (cursor < 0) return;
+      if (memoMode ? fToggleNote(cursor,k+1) : fSetValue(cursor,k+1)) refreshFutoBody();
+      return;
+    }
+  }
+  if (y >= FACT_Y && y < FACT_Y+ACT_H) for (let k = 0; k < 3; k++){ const bx = PAD.x + k*(ACT_W+PAD.gap); if (x >= bx && x < bx+ACT_W){ futoAction(k); return; } }
+}
+
 // ---------------------------------------------------------------- 전환
 function drawCurrent(){
-  ({ Home:drawHome, Menu:drawList, PuzzleList:drawList, Settings:drawList, Weather:drawWeather, SudokuHome:drawSudokuHome, Sudoku:drawSudoku, TouchTest:drawTouchTest })[screen]();
+  ({ Home:drawHome, Menu:drawList, PuzzleList:drawList, Settings:drawList, Weather:drawWeather, GameHome:drawGameHome, Sudoku:drawSudoku, Futoshiki:drawFuto, TouchTest:drawTouchTest })[screen]();
 }
-function leaveSudoku(){ if (screen === 'Sudoku'){ pauseTimer(); saveGame(); } }
+function leaveSudoku(){ if (isPlay()){ pauseTimer(); gSave(); } }
 function go(s, kind='screen'){
   leaveSudoku(); screen = s; sel = -1; pendingNew = -1;
-  if (s === 'Sudoku'){ enterMs = Date.now(); memoMode = false; }
+  if (isPlay(s)){ enterMs = Date.now(); memoMode = false; store.set('sticky-last', curGame); }
   drawCurrent(); present(kind);
 }
-function back(){ if (screen === 'Home') return; if (screen === 'Menu') go('Home'); else if (screen === 'TouchTest') go('Settings'); else if (screen === 'Sudoku') go('SudokuHome'); else if (screen === 'SudokuHome') go('PuzzleList'); else go('Menu'); }
+function back(){ if (screen === 'Home') return; if (screen === 'Menu') go('Home'); else if (screen === 'TouchTest') go('Settings'); else if (isPlay()) go('GameHome'); else if (screen === 'GameHome') go('PuzzleList'); else go('Menu'); }
 function startNew(level){
-  leaveSudoku(); screen = 'SudokuHome';
+  leaveSudoku(); screen = 'GameHome';
   message('새 문제를 만드는 중…', '답이 하나뿐인 문제를 고르고 있어요');
-  setTimeout(() => { newGame(level); cursor = -1; go('Sudoku'); }, 400);
+  setTimeout(() => { gNew(level); cursor = -1; go(gPlay()); }, 400);
 }
 function powerOff(){
   leaveSudoku(); clear();
@@ -427,7 +625,7 @@ function activate(i){
   if (i < 0 || i >= items.length || !items[i].en) return;
   if (screen === 'Menu') go(['Home','Weather','PuzzleList','Settings'][i]);
   else if (screen === 'PuzzleList'){
-    if (i === 0) go('SudokuHome');
+    if (i <= 1){ curGame = i; go('GameHome'); }
   } else if (screen === 'Settings'){
     if (i === 0){ message('웹 미리보기는 폰 시간을 씁니다'); setTimeout(() => go('Settings'), 1400); }
     else if (i === 1){ drawCurrent(); present('full'); }
@@ -449,12 +647,12 @@ function refreshSudokuBody(){
   saveGame();
 }
 function sudokuAction(k){
-  if (k === 2){ go('SudokuHome'); return; }
+  if (k === 2){ go('GameHome'); return; }
   const changed = k === 0 ? (cursor >= 0 && clearCell(cursor)) : undo();
   if (changed) refreshSudokuBody();
 }
 function sudokuTap(x,y){
-  if (game.solved){ go('SudokuHome'); return; }
+  if (game.solved){ go('GameHome'); return; }
   if (x >= BX && x < BX+9*CS && y >= BY && y < BY+9*CS){ cursor = ((y-BY)/CS|0)*9 + ((x-BX)/CS|0); drawBoard(); present('part'); return; }
   for (let k = 0; k < 10; k++){
     const [px,py] = padRect(k);
@@ -473,13 +671,14 @@ function onTap(x,y){
   if (!powered || busy) return;
   if (screen === 'TouchTest'){ touchMark(x,y); return; }
   if (screen === 'Home'){
-    if (x >= HC.x && x < HC.x+HC.w && y >= HC.y && y < HC.y+HC.h){ if (game.active && !game.solved){ cursor = -1; go('Sudoku'); } else go('SudokuHome'); }
+    if (x >= HC.x && x < HC.x+HC.w && y >= HC.y && y < HC.y+HC.h){ if (CG().active && !CG().solved){ cursor = -1; go(gPlay()); } else go('PuzzleList'); }
     else go('Menu');
     return;
   }
   if (y < STATUS_H){ back(); return; }
   if (screen === 'Sudoku'){ sudokuTap(x,y); return; }
-  if (screen === 'SudokuHome'){ for (let i = 0; i < 4; i++){ const [bx,by,bw,bh] = shRect(i); if (x >= bx && x < bx+bw && y >= by && y < by+bh){ shActivate(i); return; } } return; }
+  if (screen === 'Futoshiki'){ futoTap(x,y); return; }
+  if (screen === 'GameHome'){ for (let i = 0; i < 4; i++){ const [bx,by,bw,bh] = shRect(i); if (x >= bx && x < bx+bw && y >= by && y < by+bh){ shActivate(i); return; } } return; }
   if (['Menu','PuzzleList','Settings'].includes(screen))
     for (let i = 0; i < items.length; i++){ const iy = itemY(i); if (x >= LIST.x && x < LIST.x+LIST.w && y >= iy && y < iy+itemH){ activate(i); return; } }
 }
@@ -489,8 +688,9 @@ function onButton(btn, long){
   if (long){ back(); return; }
   if (screen === 'Home'){ if (btn === 'ok') go('Menu'); }
   else if (['Menu','PuzzleList','Settings'].includes(screen)){ if (btn === 'up') moveSel(-1); else if (btn === 'down') moveSel(1); else activate(sel); }
-  else if (screen === 'Sudoku'){ if (btn === 'up') sudokuAction(1); else if (btn === 'down') sudokuAction(0); else go('SudokuHome'); }
-  else if (screen === 'SudokuHome'){ if (btn === 'up') shMoveSel(-1); else if (btn === 'down') shMoveSel(1); else shActivate(sel); }
+  else if (screen === 'Sudoku'){ if (btn === 'up') sudokuAction(1); else if (btn === 'down') sudokuAction(0); else go('GameHome'); }
+  else if (screen === 'Futoshiki'){ if (btn === 'up') futoAction(1); else if (btn === 'down') futoAction(0); else go('GameHome'); }
+  else if (screen === 'GameHome'){ if (btn === 'up') shMoveSel(-1); else if (btn === 'down') shMoveSel(1); else shActivate(sel); }
   else if (btn === 'ok') go(screen === 'TouchTest' ? 'Settings' : 'Menu');
 }
 
@@ -550,10 +750,10 @@ setInterval(() => {
   const d = new Date(), m = d.getHours()*60 + d.getMinutes();
   if (m === lastMin) return; lastMin = m;
   if (screen === 'Home') drawHomeTop();
-  else if (screen !== 'TouchTest'){ drawStatus(TITLES[screen]); if (screen === 'Sudoku') drawSudokuInfo(); }
+  else if (screen !== 'TouchTest'){ drawStatus(titleOf()); if (screen === 'Sudoku') drawSudokuInfo(); if (screen === 'Futoshiki') drawFutoInfo(); }
   present('part');
 }, 1000);
-document.addEventListener('visibilitychange', () => { if (document.hidden){ pauseTimer(); saveGame(); } else if (screen === 'Sudoku') enterMs = Date.now(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden){ pauseTimer(); if (isPlay()) gSave(); } else if (isPlay()) enterMs = Date.now(); });
 
 applySize();
 Promise.all(['24px G11','30px G14','48px G11B','16px G7'].map(f => document.fonts.load(f))).catch(()=>{}).then(() => {

@@ -1,6 +1,6 @@
 # Sticky 퍼즐
 
-Seeed Studio reTerminal Sticky(3.97인치 흑백 전자잉크)에 넣을 시계 + 스도쿠 펌웨어와, 휴대폰에서 미리 만져 보는 웹 미리보기입니다.
+Seeed Studio reTerminal Sticky(3.97인치 흑백 전자잉크)에 넣을 시계 + 스도쿠·후토시키 펌웨어와, 휴대폰에서 미리 만져 보는 웹 미리보기입니다.
 
 - 미리보기: https://dobbi52.github.io/sticky-puzzle/
 - 펌웨어: `firmware/StickyPuzzle/` (Arduino, 올리는 방법은 그 폴더의 README.md)

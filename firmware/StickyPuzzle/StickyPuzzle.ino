@@ -1,31 +1,34 @@
 // =====================================================================
 //  Sticky 퍼즐 — reTerminal Sticky용 시계 + 퍼즐 펌웨어 (시제품 0.1)
-//  화면: 홈(시계) · 메뉴 · 날씨(자리만) · 퍼즐 목록 · 스도쿠 · 설정 · 터치 확인
+//  화면: 홈(시계) · 메뉴 · 날씨(자리만) · 퍼즐 목록 · 스도쿠 · 후토시키 · 설정 · 터치 확인
 // =====================================================================
 #include "config.h"
 #include "board.h"
 #include "gfx.h"
 #include "sudoku.h"
+#include "futoshiki.h"
+#include <Preferences.h>
 #include "icons.h"
 
 using namespace gfx;
 
-enum class Screen : uint8_t { Home, Menu, Weather, PuzzleList, SudokuHome, Sudoku, Settings, TouchTest };
+enum class Screen : uint8_t { Home, Menu, Weather, PuzzleList, GameHome, Sudoku, Futoshiki, Settings, TouchTest };
 
 static Screen screen = Screen::Home;
 static int sel = -1;                 // 버튼으로 고른 목록 항목 (-1 = 없음)
 static uint32_t lastInputMs = 0;
 static int lastMinute = -1;
 
-// 스도쿠 화면 상태
+// 퍼즐 화면 상태
+static int curGame = 0;              // 0 스도쿠, 1 후토시키
 static int cursor = -1;              // 고른 칸
 static bool memoMode = false;
-static uint32_t sudokuEnterMs = 0;
+static uint32_t playEnterMs = 0;
 static int movesSinceSave = 0;
 static int pendingNewLevel = -1;     // 진행 중인 판이 있을 때 새 게임은 두 번 눌러야 시작
 
 static void go(Screen s, bool clean = false);
-static void startNewSudoku(int level);
+static void startNewGame(int level);
 
 // =====================================================================
 // 시간
@@ -34,16 +37,45 @@ static bool nowTime(struct tm& t) { return board::rtcRead(t); }
 
 static const char* WEEKDAYS[] = {"일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"};
 
-static uint32_t sudokuElapsedSec() {
-  uint32_t s = sudoku::game.elapsedSec;
-  if (screen == Screen::Sudoku && !sudoku::game.solved) s += (millis() - sudokuEnterMs) / 1000;
+// ---- 게임별로 다른 값 (curGame 기준) ----
+static bool gActive() {
+  return curGame == 0 ? (sudoku::game.active && !sudoku::game.solved)
+                      : (futoshiki::game.active && !futoshiki::game.solved);
+}
+static bool gSolved() { return curGame == 0 ? sudoku::game.solved : futoshiki::game.solved; }
+static uint8_t gLevel() { return curGame == 0 ? sudoku::game.level : futoshiki::game.level; }
+static uint32_t& gElapsed() { return curGame == 0 ? sudoku::game.elapsedSec : futoshiki::game.elapsedSec; }
+static GameStats& gStats() { return curGame == 0 ? sudoku::stats : futoshiki::stats; }
+static void gSave() { if (curGame == 0) sudoku::save(); else futoshiki::save(); }
+static void gNew(int lv) { if (curGame == 0) sudoku::newGame(lv); else futoshiki::newGame(lv); }
+static void gRecordSolve() {
+  if (curGame == 0) sudoku::recordSolve(gLevel(), gElapsed());
+  else futoshiki::recordSolve(gLevel(), gElapsed());
+}
+static const char* gTitle() { return curGame == 0 ? "스도쿠" : "후토시키"; }
+static const uint16_t* gIcon() { return curGame == 0 ? ICON_SUDOKU : ICON_FUTOSHIKI; }
+static Screen gPlay() { return curGame == 0 ? Screen::Sudoku : Screen::Futoshiki; }
+static bool isPlay() { return screen == Screen::Sudoku || screen == Screen::Futoshiki; }
+
+static void saveLastGame() {
+  Preferences p;
+  if (p.begin("sticky", false)) { p.putUChar("last", curGame); p.end(); }
+}
+static void loadLastGame() {
+  Preferences p;
+  if (p.begin("sticky", true)) { curGame = p.getUChar("last", 0) ? 1 : 0; p.end(); }
+}
+
+static uint32_t playElapsedSec() {
+  uint32_t s = gElapsed();
+  if (isPlay() && !gSolved()) s += (millis() - playEnterMs) / 1000;
   return s;
 }
 
-static void pauseSudokuTimer() {
-  if (screen == Screen::Sudoku && !sudoku::game.solved) {
-    sudoku::game.elapsedSec += (millis() - sudokuEnterMs) / 1000;
-    sudokuEnterMs = millis();
+static void pauseTimer() {
+  if (isPlay() && !gSolved()) {
+    gElapsed() += (millis() - playEnterMs) / 1000;
+    playEnterMs = millis();
   }
 }
 
@@ -117,14 +149,13 @@ static void drawHome() {
   hline(20, 470, W - 40, 2);
 
   box(HOME_CONT_X, HOME_CONT_Y, HOME_CONT_W, HOME_CONT_H, false, 8, 2);
-  const auto& g = sudoku::game;
-  bool canContinue = g.active && !g.solved;
+  bool canContinue = gActive();
   font(Ui);
   text(canContinue ? "이어 하기" : "새 퍼즐 시작", HOME_CONT_X + 24, HOME_CONT_Y + HOME_CONT_H / 2, ML_DATUM);
   if (canContinue) {
     char buf[48];
-    snprintf(buf, sizeof buf, "스도쿠 · %s · %lu분", sudoku::levelName(g.level),
-             (unsigned long)(g.elapsedSec / 60));
+    snprintf(buf, sizeof buf, "%s · %s · %lu분", gTitle(), sudoku::levelName(gLevel()),
+             (unsigned long)(gElapsed() / 60));
     font(Small);
     text(buf, HOME_CONT_X + HOME_CONT_W - 24, HOME_CONT_Y + HOME_CONT_H / 2, MR_DATUM);
   }
@@ -159,11 +190,14 @@ static void buildItems() {
     setItem(3, "설정", "", true, ICON_SETTINGS);
   } else if (screen == Screen::PuzzleList) {
     itemCount = 3; itemH = 92; itemGap = 14;
-    const auto& g = sudoku::game;
     char sub[40] = "";
-    if (g.active && !g.solved) snprintf(sub, sizeof sub, "%s 진행 중", sudoku::levelName(g.level));
+    if (sudoku::game.active && !sudoku::game.solved)
+      snprintf(sub, sizeof sub, "%s 진행 중", sudoku::levelName(sudoku::game.level));
     setItem(0, "스도쿠", sub, true, ICON_SUDOKU);
-    setItem(1, "후토시키", "준비 중", false, ICON_FUTOSHIKI);
+    sub[0] = 0;
+    if (futoshiki::game.active && !futoshiki::game.solved)
+      snprintf(sub, sizeof sub, "%s 진행 중", sudoku::levelName(futoshiki::game.level));
+    setItem(1, "후토시키", sub, true, ICON_FUTOSHIKI);
     setItem(2, "켄켄", "준비 중", false, ICON_KENKEN);
   } else if (screen == Screen::Settings) {
     itemCount = 4; itemH = 92; itemGap = 14;
@@ -208,8 +242,9 @@ static const char* screenTitle() {
     case Screen::Menu: return "메뉴";
     case Screen::Weather: return "날씨";
     case Screen::PuzzleList: return "퍼즐";
-    case Screen::SudokuHome:
-    case Screen::Sudoku: return "스도쿠";
+    case Screen::GameHome:
+    case Screen::Sudoku:
+    case Screen::Futoshiki: return gTitle();
     case Screen::Settings: return "설정";
     case Screen::TouchTest: return "터치 확인";
     default: return "";
@@ -253,12 +288,12 @@ static void drawWeather() {
 }
 
 // =====================================================================
-// 스도쿠 첫 화면 (이어 하기 · 새 게임 난이도 · 기록)
+// 게임 첫 화면 (이어 하기 · 새 게임 난이도 · 기록) — 스도쿠·후토시키 공통
 // =====================================================================
 constexpr int SH_CONT_Y = 150, SH_CONT_H = 92;
 constexpr int SH_NEW_Y = 304, SH_NEW_H = 92, SH_NEW_W = 138, SH_NEW_GAP = 13;
 
-static bool canContinue() { return sudoku::game.active && !sudoku::game.solved; }
+static bool canContinue() { return gActive(); }
 
 static void shRect(int i, int& x, int& y, int& w, int& h) {
   if (i == 0) { x = LIST_X; y = SH_CONT_Y; w = LIST_W; h = SH_CONT_H; return; }
@@ -279,8 +314,7 @@ static void drawShItem(int i) {
     text("이어 하기", x + 24, y + h / 2, ML_DATUM, fg);
     char sub[40];
     if (canContinue())
-      snprintf(sub, sizeof sub, "%s · %lu분", sudoku::levelName(sudoku::game.level),
-               (unsigned long)(sudoku::game.elapsedSec / 60));
+      snprintf(sub, sizeof sub, "%s · %lu분", sudoku::levelName(gLevel()), (unsigned long)(gElapsed() / 60));
     else snprintf(sub, sizeof sub, "진행 중인 판 없음");
     font(Small);
     text(sub, x + w - 24, y + h / 2, MR_DATUM, fg);
@@ -297,10 +331,10 @@ static void drawShItem(int i) {
   }
 }
 
-static void drawSudokuHome() {
+static void drawGameHome() {
   clear();
-  drawStatus("스도쿠");
-  drawIcon(ICON_SUDOKU, W / 2 - 32, 66, 4, BLACK);
+  drawStatus(gTitle());
+  drawIcon(gIcon(), W / 2 - 32, 66, 4, BLACK);
   drawShItem(0);
   font(Small);
   text("새 게임", LIST_X + 4, SH_NEW_Y - 34);
@@ -315,9 +349,9 @@ static void drawSudokuHome() {
   for (int lv = 0; lv < 3; lv++) {
     int ly = y + 72 + lv * 40;
     text(sudoku::levelName(lv), LIST_X + 4, ly, ML_DATUM);
-    if (sudoku::stats.solved[lv])
-      snprintf(buf, sizeof buf, "%u판 · 가장 빠름 %lu분", sudoku::stats.solved[lv],
-               (unsigned long)((sudoku::stats.bestSec[lv] + 59) / 60));
+    if (gStats().solved[lv])
+      snprintf(buf, sizeof buf, "%u판 · 가장 빠름 %lu분", gStats().solved[lv],
+               (unsigned long)((gStats().bestSec[lv] + 59) / 60));
     else snprintf(buf, sizeof buf, "아직 없음");
     text(buf, LIST_X + LIST_W - 4, ly, MR_DATUM);
   }
@@ -328,7 +362,7 @@ static void shActivate(int i) {
   if (i == 0) {
     if (!canContinue()) return;
     cursor = -1;
-    go(Screen::Sudoku);
+    go(gPlay());
     return;
   }
   int lv = i - 1;
@@ -338,7 +372,7 @@ static void shActivate(int i) {
     showPart(0, SH_NEW_Y, W, SH_NEW_H);
     return;
   }
-  startNewSudoku(lv);
+  startNewGame(lv);
 }
 
 static void shMoveSel(int d) {
@@ -369,7 +403,7 @@ static void drawSudokuInfo() {
   bool conflict = false;
   for (int i = 0; i < 81 && !conflict; i++) conflict = sudoku::hasConflict(i);
   if (conflict) text("겹치는 숫자 있음", W / 2 + 30, (STATUS_H + BY) / 2, MC_DATUM);
-  snprintf(buf, sizeof buf, "%lu분", (unsigned long)(sudokuElapsedSec() / 60));
+  snprintf(buf, sizeof buf, "%lu분", (unsigned long)(playElapsedSec() / 60));
   text(buf, W - 18, (STATUS_H + BY) / 2, MR_DATUM);
 }
 
@@ -461,7 +495,7 @@ static void drawSolvedBanner() {
   font(Big);
   text("완성!", W / 2, y + 56, MC_DATUM);
   char buf[40];
-  snprintf(buf, sizeof buf, "걸린 시간 %lu분", (unsigned long)(sudoku::game.elapsedSec / 60));
+  snprintf(buf, sizeof buf, "걸린 시간 %lu분", (unsigned long)(gElapsed() / 60));
   font(Ui);
   text(buf, W / 2, y + 112, MC_DATUM);
   font(Small);
@@ -475,6 +509,142 @@ static void drawSudoku() {
   drawBoard();
   drawPad();
   if (sudoku::game.solved) drawSolvedBanner();
+}
+
+// =====================================================================
+// 후토시키 화면 (6x6, 칸 사이에 부등호)
+// =====================================================================
+constexpr int FN = futoshiki::N;
+constexpr int FC = 50, FG = 26;                              // 칸 크기, 칸 사이 간격
+constexpr int FB_W = FN * FC + (FN - 1) * FG;                // 430
+constexpr int FBX = (W - FB_W) / 2, FBY = 90;
+constexpr int FPAD_Y = 540, FPAD_W = 107, FPAD_H = 70;
+constexpr int FACT_Y = FPAD_Y + 2 * (FPAD_H + PAD_GAP);
+
+static int fCellX(int c) { return FBX + c * (FC + FG); }
+static int fCellY(int r) { return FBY + r * (FC + FG); }
+
+static void drawFutoInfo() {
+  display.fillRect(0, STATUS_H, W, FBY - STATUS_H - 2, WHITE);
+  font(Small);
+  char left[32], buf[16];
+  snprintf(left, sizeof left, "%s%s", sudoku::levelName(futoshiki::game.level), memoMode ? " · 메모 켬" : "");
+  text(left, 18, (STATUS_H + FBY) / 2, ML_DATUM);
+  if (futoshiki::anyMistake()) text("틀린 곳 있음", W / 2 + 30, (STATUS_H + FBY) / 2, MC_DATUM);
+  snprintf(buf, sizeof buf, "%lu분", (unsigned long)(playElapsedSec() / 60));
+  text(buf, W - 18, (STATUS_H + FBY) / 2, MR_DATUM);
+}
+
+static void drawFutoCell(int i) {
+  const auto& g = futoshiki::game;
+  int x = fCellX(i % FN), y = fCellY(i / FN);
+  display.fillRect(x, y, FC, FC, WHITE);
+  bool selected = (i == cursor);
+  uint16_t fg = selected ? WHITE : BLACK;
+  if (selected) display.fillRect(x, y, FC, FC, BLACK);
+  else display.drawRect(x, y, FC, FC, BLACK), display.drawRect(x + 1, y + 1, FC - 2, FC - 2, BLACK);
+  uint8_t v = g.value[i];
+  char s[2] = {0, 0};
+  if (v && !selected && cursor >= 0 && g.value[cursor] == v)   // 같은 숫자: 옅은 점무늬
+    for (int py = y + 4; py < y + FC - 3; py += 2)
+      for (int px = x + 4 + ((py - y) / 2) % 2 * 2; px < x + FC - 3; px += 4) display.drawPixel(px, py, BLACK);
+  if (v) {
+    s[0] = '0' + v;
+    font(futoshiki::isGiven(i) ? CellBold : Cell);
+    text(s, x + FC / 2 + 1, y + FC / 2 + 1, MC_DATUM, fg);
+    if (futoshiki::hasConflict(i))
+      for (int t = 0; t < 3; t++) display.drawRect(x + 4 + t, y + 4 + t, FC - 8 - 2 * t, FC - 8 - 2 * t, fg);
+  } else if (g.notes[i]) {
+    font(Note);
+    for (int n = 1; n <= FN; n++) {
+      if (!(g.notes[i] & (1 << n))) continue;
+      s[0] = '0' + n;
+      text(s, x + 10 + ((n - 1) % 3) * 15, y + 15 + ((n - 1) / 3) * 20, MC_DATUM, fg);
+    }
+  }
+}
+
+// 굵은 꺾쇠: dir 0 '<', 1 '>', 2 위가 작음(∧), 3 위가 큼(∨)
+static void drawChevron(int cx, int cy, int dir, uint16_t c) {
+  // 획을 굵게 하려고 가로·세로로 조금씩 옮겨 여러 번 그림
+  for (int t = -1; t <= 1; t++)
+    for (int u = -1; u <= 1; u++) {
+      int x = cx + t, y = cy + u;
+      if (dir == 0) { display.drawLine(x + 7, y - 11, x - 6, y, c); display.drawLine(x - 6, y, x + 7, y + 11, c); }
+      if (dir == 1) { display.drawLine(x - 7, y - 11, x + 6, y, c); display.drawLine(x + 6, y, x - 7, y + 11, c); }
+      if (dir == 2) { display.drawLine(x - 11, y + 7, x, y - 6, c); display.drawLine(x, y - 6, x + 11, y + 7, c); }
+      if (dir == 3) { display.drawLine(x - 11, y - 7, x, y + 6, c); display.drawLine(x, y + 6, x + 11, y - 7, c); }
+    }
+}
+
+static void drawFutoSigns() {
+  const auto& g = futoshiki::game;
+  for (int r = 0; r < FN; r++)
+    for (int c = 0; c < FN - 1; c++) {
+      int k = r * (FN - 1) + c;
+      if (!g.hSign[k]) continue;
+      int cx = fCellX(c) + FC + FG / 2, cy = fCellY(r) + FC / 2;
+      bool bad = futoshiki::hViolated(k);
+      if (bad) display.fillRect(cx - 13, cy - 17, 26, 34, BLACK);
+      drawChevron(cx, cy, g.hSign[k] == 1 ? 0 : 1, bad ? WHITE : BLACK);
+    }
+  for (int r = 0; r < FN - 1; r++)
+    for (int c = 0; c < FN; c++) {
+      int k = r * FN + c;
+      if (!g.vSign[k]) continue;
+      int cx = fCellX(c) + FC / 2, cy = fCellY(r) + FC + FG / 2;
+      bool bad = futoshiki::vViolated(k);
+      if (bad) display.fillRect(cx - 17, cy - 13, 34, 26, BLACK);
+      drawChevron(cx, cy, g.vSign[k] == 1 ? 2 : 3, bad ? WHITE : BLACK);
+    }
+}
+
+static void drawFutoBoard() {
+  display.fillRect(FBX - 2, FBY - 2, FB_W + 4, FB_W + 4, WHITE);
+  for (int i = 0; i < futoshiki::CELLS; i++) drawFutoCell(i);
+  drawFutoSigns();
+}
+
+static void fPadRect(int k, int& x, int& y, int& w) {  // k 0..5 숫자, 6 메모
+  x = PAD_X + (k % 4) * (FPAD_W + PAD_GAP);
+  y = FPAD_Y + (k / 4) * (FPAD_H + PAD_GAP);
+  w = (k == 6) ? FPAD_W * 2 + PAD_GAP : FPAD_W;
+}
+
+static void drawFutoPad() {
+  display.fillRect(0, FPAD_Y - 4, W, FACT_Y + ACT_H + 4 - (FPAD_Y - 4), WHITE);
+  char s[2] = {0, 0};
+  for (int k = 0; k < 7; k++) {
+    int x, y, w;
+    fPadRect(k, x, y, w);
+    if (k < 6) {
+      box(x, y, w, FPAD_H, false, 8, 2);
+      s[0] = '1' + k;
+      font(CellBold);
+      text(s, x + w / 2, y + FPAD_H / 2, MC_DATUM);
+      if (futoshiki::countPlaced(k + 1) >= FN) display.fillRect(x + 20, y + FPAD_H / 2, w - 40, 3, BLACK);
+    } else {
+      box(x, y, w, FPAD_H, memoMode, 8, 2);
+      font(Ui);
+      text("메모", x + w / 2, y + FPAD_H / 2, MC_DATUM, memoMode ? WHITE : BLACK);
+    }
+  }
+  const char* acts[3] = {"지우기", "되돌리기", "나가기"};
+  font(Ui);
+  for (int k = 0; k < 3; k++) {
+    int x = PAD_X + k * (ACT_W + PAD_GAP);
+    box(x, FACT_Y, ACT_W, ACT_H, false, 8, 2);
+    text(acts[k], x + ACT_W / 2, FACT_Y + ACT_H / 2, MC_DATUM);
+  }
+}
+
+static void drawFuto() {
+  clear();
+  drawStatus("후토시키");
+  drawFutoInfo();
+  drawFutoBoard();
+  drawFutoPad();
+  if (futoshiki::game.solved) drawSolvedBanner();
 }
 
 // =====================================================================
@@ -516,25 +686,26 @@ static void drawCurrent() {
     case Screen::PuzzleList:
     case Screen::Settings: drawList(); break;
     case Screen::Weather: drawWeather(); break;
-    case Screen::SudokuHome: drawSudokuHome(); break;
+    case Screen::GameHome: drawGameHome(); break;
     case Screen::Sudoku: drawSudoku(); break;
+    case Screen::Futoshiki: drawFuto(); break;
     case Screen::TouchTest: drawTouchTest(); break;
   }
 }
 
-static void leaveSudoku() {
-  if (screen != Screen::Sudoku) return;
-  pauseSudokuTimer();
-  sudoku::save();
+static void leavePlay() {
+  if (!isPlay()) return;
+  pauseTimer();
+  gSave();
   movesSinceSave = 0;
 }
 
 static void go(Screen s, bool clean) {
-  leaveSudoku();
+  leavePlay();
   screen = s;
   sel = -1;
   pendingNewLevel = -1;
-  if (s == Screen::Sudoku) { sudokuEnterMs = millis(); memoMode = false; }
+  if (s == Screen::Sudoku || s == Screen::Futoshiki) { playEnterMs = millis(); memoMode = false; saveLastGame(); }
   drawCurrent();
   if (clean) showFull(); else showScreen();
 }
@@ -556,19 +727,20 @@ static void back() {
     case Screen::Home: break;
     case Screen::Menu: go(Screen::Home); break;
     case Screen::TouchTest: go(Screen::Settings); break;
-    case Screen::Sudoku: go(Screen::SudokuHome); break;
-    case Screen::SudokuHome: go(Screen::PuzzleList); break;
+    case Screen::Sudoku:
+    case Screen::Futoshiki: go(Screen::GameHome); break;
+    case Screen::GameHome: go(Screen::PuzzleList); break;
     default: go(Screen::Menu); break;
   }
 }
 
-static void startNewSudoku(int level) {
-  leaveSudoku();
-  screen = Screen::SudokuHome;
+static void startNewGame(int level) {
+  leavePlay();
+  screen = Screen::GameHome;
   message("새 문제를 만드는 중…", "답이 하나뿐인 문제를 고르고 있어요");
-  sudoku::newGame(level);
+  gNew(level);
   cursor = -1;
-  go(Screen::Sudoku);
+  go(gPlay());
 }
 
 static void doTimeSync() {
@@ -581,7 +753,7 @@ static void doTimeSync() {
 }
 
 static void doPowerOff() {
-  leaveSudoku();
+  leavePlay();
   clear();
   font(Big);
   text("전원 꺼짐", W / 2, 340, MC_DATUM);
@@ -600,7 +772,7 @@ static void activate(int i) {
     else if (i == 2) go(Screen::PuzzleList);
     else go(Screen::Settings);
   } else if (screen == Screen::PuzzleList) {
-    if (i == 0) go(Screen::SudokuHome);
+    if (i <= 1) { curGame = i; go(Screen::GameHome); }
   } else if (screen == Screen::Settings) {
     if (i == 0) doTimeSync();
     else if (i == 1) { drawCurrent(); showFull(); }
@@ -631,25 +803,25 @@ static void refreshSudokuBody() {
   drawPad();
   bool justSolved = false;
   if (!sudoku::game.solved && sudoku::checkSolved()) {
-    sudoku::game.elapsedSec += (millis() - sudokuEnterMs) / 1000;
+    sudoku::game.elapsedSec += (millis() - playEnterMs) / 1000;
     justSolved = true;
     sudoku::save();
-    sudoku::recordSolve(sudoku::game.level, sudoku::game.elapsedSec);
+    gRecordSolve();
   }
   if (sudoku::game.solved) drawSolvedBanner();
   if (justSolved) showFull();
   else showPart(0, STATUS_H, W, ACT_Y + ACT_H + 4 - STATUS_H);
-  if (++movesSinceSave >= 10) { pauseSudokuTimer(); sudoku::save(); movesSinceSave = 0; }
+  if (++movesSinceSave >= 10) { pauseTimer(); sudoku::save(); movesSinceSave = 0; }
 }
 
 static void sudokuAction(int k) {  // 0 지우기, 1 되돌리기, 2 메뉴
-  if (k == 2) { go(Screen::SudokuHome); return; }
+  if (k == 2) { go(Screen::GameHome); return; }
   bool changed = (k == 0) ? (cursor >= 0 && sudoku::clearCell(cursor)) : sudoku::undo();
   if (changed) refreshSudokuBody();
 }
 
 static void sudokuTap(int x, int y) {
-  if (sudoku::game.solved) { go(Screen::SudokuHome); return; }
+  if (sudoku::game.solved) { go(Screen::GameHome); return; }
   // 판
   if (x >= BX && x < BX + 9 * CS && y >= BY && y < BY + 9 * CS) {
     cursor = ((y - BY) / CS) * 9 + (x - BX) / CS;
@@ -686,6 +858,68 @@ static void sudokuTap(int x, int y) {
 }
 
 // =====================================================================
+// 후토시키 입력
+// =====================================================================
+static void refreshFutoBody() {
+  drawFutoInfo();
+  drawFutoBoard();
+  drawFutoPad();
+  bool justSolved = false;
+  if (!futoshiki::game.solved && futoshiki::checkSolved()) {
+    futoshiki::game.elapsedSec += (millis() - playEnterMs) / 1000;
+    justSolved = true;
+    futoshiki::save();
+    gRecordSolve();
+  }
+  if (futoshiki::game.solved) drawSolvedBanner();
+  if (justSolved) showFull();
+  else showPart(0, STATUS_H, W, FACT_Y + ACT_H + 4 - STATUS_H);
+  if (++movesSinceSave >= 10) { pauseTimer(); futoshiki::save(); movesSinceSave = 0; }
+}
+
+static void futoAction(int k) {  // 0 지우기, 1 되돌리기, 2 나가기
+  if (k == 2) { go(Screen::GameHome); return; }
+  bool changed = (k == 0) ? (cursor >= 0 && futoshiki::clearCell(cursor)) : futoshiki::undo();
+  if (changed) refreshFutoBody();
+}
+
+static void futoTap(int x, int y) {
+  if (futoshiki::game.solved) { go(Screen::GameHome); return; }
+  // 판: 칸 사이 간격을 눌러도 가까운 칸으로
+  if (x >= FBX - FG / 2 && x < FBX + FB_W + FG / 2 && y >= FBY - FG / 2 && y < FBY + FB_W + FG / 2) {
+    int c = constrain((x - FBX + FG / 2) / (FC + FG), 0, FN - 1);
+    int r = constrain((y - FBY + FG / 2) / (FC + FG), 0, FN - 1);
+    cursor = r * FN + c;
+    drawFutoBoard();
+    showPart(FBX - 2, FBY - 2, FB_W + 4, FB_W + 4);
+    return;
+  }
+  for (int k = 0; k < 7; k++) {
+    int px, py, pw;
+    fPadRect(k, px, py, pw);
+    if (x >= px && x < px + pw && y >= py && y < py + FPAD_H) {
+      if (k == 6) {
+        memoMode = !memoMode;
+        drawFutoInfo();
+        drawFutoPad();
+        showPart(0, STATUS_H, W, FBY - STATUS_H);
+        showPart(0, FPAD_Y - 4, W, FACT_Y + ACT_H + 4 - (FPAD_Y - 4));
+        return;
+      }
+      if (cursor < 0) return;
+      bool changed = memoMode ? futoshiki::toggleNote(cursor, k + 1) : futoshiki::setValue(cursor, k + 1);
+      if (changed) refreshFutoBody();
+      return;
+    }
+  }
+  if (y >= FACT_Y && y < FACT_Y + ACT_H)
+    for (int k = 0; k < 3; k++) {
+      int bx = PAD_X + k * (ACT_W + PAD_GAP);
+      if (x >= bx && x < bx + ACT_W) { futoAction(k); return; }
+    }
+}
+
+// =====================================================================
 // 입력 처리
 // =====================================================================
 static void onTap(int x, int y) {
@@ -697,9 +931,8 @@ static void onTap(int x, int y) {
   }
   if (screen == Screen::Home) {
     if (x >= HOME_CONT_X && x < HOME_CONT_X + HOME_CONT_W && y >= HOME_CONT_Y && y < HOME_CONT_Y + HOME_CONT_H) {
-      const auto& g = sudoku::game;
-      if (g.active && !g.solved) { cursor = -1; go(Screen::Sudoku); }
-      else go(Screen::SudokuHome);
+      if (gActive()) { cursor = -1; go(gPlay()); }
+      else go(Screen::PuzzleList);
     } else {
       go(Screen::Menu);
     }
@@ -707,7 +940,8 @@ static void onTap(int x, int y) {
   }
   if (y < STATUS_H) { back(); return; }
   if (screen == Screen::Sudoku) { sudokuTap(x, y); return; }
-  if (screen == Screen::SudokuHome) {
+  if (screen == Screen::Futoshiki) { futoTap(x, y); return; }
+  if (screen == Screen::GameHome) {
     for (int i = 0; i < 4; i++) {
       int bx, by, bw, bh;
       shRect(i, bx, by, bw, bh);
@@ -747,9 +981,14 @@ static void onButton(const board::ButtonEvent& e) {
     case Screen::Sudoku:
       if (e.btn == Btn::Up) sudokuAction(1);          // 되돌리기
       else if (e.btn == Btn::Down) sudokuAction(0);   // 지우기
-      else if (e.btn == Btn::Ok) go(Screen::SudokuHome);
+      else if (e.btn == Btn::Ok) go(Screen::GameHome);
       break;
-    case Screen::SudokuHome:
+    case Screen::Futoshiki:
+      if (e.btn == Btn::Up) futoAction(1);
+      else if (e.btn == Btn::Down) futoAction(0);
+      else if (e.btn == Btn::Ok) go(Screen::GameHome);
+      break;
+    case Screen::GameHome:
       if (e.btn == Btn::Up) shMoveSel(-1);
       else if (e.btn == Btn::Down) shMoveSel(1);
       else if (e.btn == Btn::Ok) shActivate(sel);
@@ -777,6 +1016,9 @@ static void clockTick(bool force = false) {
     if (screen == Screen::Sudoku) {
       drawSudokuInfo();
       showPart(0, 0, W, BY - 2);
+    } else if (screen == Screen::Futoshiki) {
+      drawFutoInfo();
+      showPart(0, 0, W, FBY - 2);
     } else {
       showPart(0, 0, W, STATUS_H);
     }
@@ -794,6 +1036,9 @@ void setup() {
   }
   sudoku::load();
   sudoku::loadStats();
+  futoshiki::load();
+  futoshiki::loadStats();
+  loadLastGame();
 
   struct tm t;
   if (!nowTime(t) && WIFI_SSID[0]) {
@@ -828,12 +1073,12 @@ void loop() {
   // 한동안 조작이 없으면 잠들기 (다음 분이 되면 깨어나 시계를 바꿈)
   if (screen != Screen::TouchTest && millis() - lastInputMs > (uint32_t)IDLE_SLEEP_SECONDS * 1000 &&
       !board::anyButtonDown()) {
-    pauseSudokuTimer();
-    if (screen == Screen::Sudoku && movesSinceSave > 0) { sudoku::save(); movesSinceSave = 0; }
+    pauseTimer();
+    if (isPlay() && movesSinceSave > 0) { gSave(); movesSinceSave = 0; }
     struct tm t;
     uint32_t secs = nowTime(t) ? (60 - t.tm_sec) + 1 : 60;
     bool byInput = board::lightSleepUntilWake(secs);
-    sudokuEnterMs = millis();
+    playEnterMs = millis();
     if (byInput) lastInputMs = millis();   // 버튼·터치로 깨면 바로 다시 잠들지 않음
     clockTick();
   }

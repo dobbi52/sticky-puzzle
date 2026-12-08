@@ -1,6 +1,7 @@
 // 스도쿠: 문제 생성(답이 하나뿐인 문제), 입력, 되돌리기, 저장
 #pragma once
 #include <Arduino.h>
+#include "common.h"
 
 namespace sudoku {
 
@@ -34,8 +35,7 @@ void save();
 bool load();
 
 // 난이도별 기록
-struct Stats { uint16_t solved[3]; uint32_t bestSec[3]; };
-extern Stats stats;
+extern GameStats stats;
 void loadStats();
 void recordSolve(uint8_t level, uint32_t sec);
 }  // namespace sudoku
