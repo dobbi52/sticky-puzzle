@@ -242,4 +242,24 @@ bool load() {
   return true;
 }
 
+Stats stats = {};
+
+void loadStats() {
+  Preferences p;
+  if (!p.begin("sticky", true)) return;
+  Stats st;
+  if (p.getBytes("stats", &st, sizeof st) == sizeof st) stats = st;
+  p.end();
+}
+
+void recordSolve(uint8_t level, uint32_t sec) {
+  if (level > 2) return;
+  stats.solved[level]++;
+  if (stats.bestSec[level] == 0 || sec < stats.bestSec[level]) stats.bestSec[level] = sec;
+  Preferences p;
+  if (!p.begin("sticky", false)) return;
+  p.putBytes("stats", &stats, sizeof stats);
+  p.end();
+}
+
 }  // namespace sudoku

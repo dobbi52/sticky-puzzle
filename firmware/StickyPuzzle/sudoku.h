@@ -32,4 +32,10 @@ bool checkSolved();
 
 void save();
 bool load();
+
+// 난이도별 기록
+struct Stats { uint16_t solved[3]; uint32_t bestSec[3]; };
+extern Stats stats;
+void loadStats();
+void recordSolve(uint8_t level, uint32_t sec);
 }  // namespace sudoku

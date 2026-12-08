@@ -6,10 +6,11 @@
 #include "board.h"
 #include "gfx.h"
 #include "sudoku.h"
+#include "icons.h"
 
 using namespace gfx;
 
-enum class Screen : uint8_t { Home, Menu, Weather, PuzzleList, Sudoku, Settings, TouchTest };
+enum class Screen : uint8_t { Home, Menu, Weather, PuzzleList, SudokuHome, Sudoku, Settings, TouchTest };
 
 static Screen screen = Screen::Home;
 static int sel = -1;                 // 버튼으로 고른 목록 항목 (-1 = 없음)
@@ -22,6 +23,9 @@ static bool memoMode = false;
 static uint32_t sudokuEnterMs = 0;
 static int movesSinceSave = 0;
 static int pendingNewLevel = -1;     // 진행 중인 판이 있을 때 새 게임은 두 번 눌러야 시작
+
+static void go(Screen s, bool clean = false);
+static void startNewSudoku(int level);
 
 // =====================================================================
 // 시간
@@ -132,14 +136,16 @@ static void drawHome() {
 // =====================================================================
 // 목록 화면 (메뉴 · 퍼즐 · 설정)
 // =====================================================================
-struct Item { const char* label; char sub[40]; bool enabled; };
+struct Item { const char* label; char sub[40]; bool enabled; const uint16_t* icon; };
 static Item items[8];
 static int itemCount = 0;
 static int itemH = 92, itemGap = 14;
 constexpr int LIST_X = 20, LIST_Y = 70, LIST_W = W - 40;
 
-static void setItem(int i, const char* label, const char* sub, bool enabled = true) {
+static void setItem(int i, const char* label, const char* sub, bool enabled = true,
+                    const uint16_t* icon = nullptr) {
   items[i].label = label;
+  items[i].icon = icon;
   snprintf(items[i].sub, sizeof items[i].sub, "%s", sub ? sub : "");
   items[i].enabled = enabled;
 }
@@ -147,27 +153,18 @@ static void setItem(int i, const char* label, const char* sub, bool enabled = tr
 static void buildItems() {
   if (screen == Screen::Menu) {
     itemCount = 4; itemH = 92; itemGap = 14;
-    setItem(0, "시계", "");
-    setItem(1, "날씨", "");
-    setItem(2, "퍼즐", "");
-    setItem(3, "설정", "");
+    setItem(0, "시계", "", true, ICON_CLOCK);
+    setItem(1, "날씨", "", true, ICON_WEATHER);
+    setItem(2, "퍼즐", "", true, ICON_PUZZLE);
+    setItem(3, "설정", "", true, ICON_SETTINGS);
   } else if (screen == Screen::PuzzleList) {
-    itemCount = 6; itemH = 82; itemGap = 12;
+    itemCount = 3; itemH = 92; itemGap = 14;
     const auto& g = sudoku::game;
-    char sub[40];
-    if (g.active && !g.solved) {
-      snprintf(sub, sizeof sub, "%s · %lu분", sudoku::levelName(g.level), (unsigned long)(g.elapsedSec / 60));
-      setItem(0, "스도쿠 이어 하기", sub);
-    } else {
-      setItem(0, "스도쿠 이어 하기", "없음", false);
-    }
-    for (int lv = 0; lv < 3; lv++) {
-      const char* s = sudoku::levelName(lv);
-      if (pendingNewLevel == lv) s = "한 번 더 누르면 시작";
-      setItem(1 + lv, "스도쿠 새 게임", s);
-    }
-    setItem(4, "후토시키", "준비 중", false);
-    setItem(5, "켄켄", "준비 중", false);
+    char sub[40] = "";
+    if (g.active && !g.solved) snprintf(sub, sizeof sub, "%s 진행 중", sudoku::levelName(g.level));
+    setItem(0, "스도쿠", sub, true, ICON_SUDOKU);
+    setItem(1, "후토시키", "준비 중", false, ICON_FUTOSHIKI);
+    setItem(2, "켄켄", "준비 중", false, ICON_KENKEN);
   } else if (screen == Screen::Settings) {
     itemCount = 4; itemH = 92; itemGap = 14;
     setItem(0, "시간 맞추기", WIFI_SSID[0] ? "Wi-Fi" : "Wi-Fi 설정 필요", WIFI_SSID[0] != 0);
@@ -179,6 +176,13 @@ static void buildItems() {
 
 static int itemY(int i) { return LIST_Y + i * (itemH + itemGap); }
 
+// 16x16 아이콘을 scale배로 그림
+static void drawIcon(const uint16_t* ic, int x, int y, int scale, uint16_t color) {
+  for (int r = 0; r < 16; r++)
+    for (int c = 0; c < 16; c++)
+      if (ic[r] & (0x8000 >> c)) display.fillRect(x + c * scale, y + r * scale, scale, scale, color);
+}
+
 static void drawItem(int i) {
   int y = itemY(i);
   display.fillRect(LIST_X, y, LIST_W, itemH, WHITE);
@@ -186,8 +190,13 @@ static void drawItem(int i) {
   uint16_t fg = focus ? WHITE : BLACK;
   if (focus) box(LIST_X, y, LIST_W, itemH, true, 8);
   else box(LIST_X, y, LIST_W, itemH, false, 8, items[i].enabled ? 2 : 1);
+  int tx = LIST_X + 24;
+  if (items[i].icon) {
+    drawIcon(items[i].icon, LIST_X + 20, y + (itemH - 48) / 2, 3, fg);
+    tx = LIST_X + 86;
+  }
   font(Ui);
-  text(items[i].label, LIST_X + 24, y + itemH / 2, ML_DATUM, fg);
+  text(items[i].label, tx, y + itemH / 2, ML_DATUM, fg);
   if (items[i].sub[0]) {
     font(Small);
     text(items[i].sub, LIST_X + LIST_W - 24, y + itemH / 2, MR_DATUM, fg);
@@ -199,6 +208,7 @@ static const char* screenTitle() {
     case Screen::Menu: return "메뉴";
     case Screen::Weather: return "날씨";
     case Screen::PuzzleList: return "퍼즐";
+    case Screen::SudokuHome:
     case Screen::Sudoku: return "스도쿠";
     case Screen::Settings: return "설정";
     case Screen::TouchTest: return "터치 확인";
@@ -240,6 +250,105 @@ static void drawWeather() {
   font(Small);
   text("Open-Meteo · 진주 · 시간대별과 주간 2쪽", W / 2, 392, MC_DATUM);
   text("길게 누르거나 위쪽 줄을 누르면 메뉴", W / 2, 752, TC_DATUM);
+}
+
+// =====================================================================
+// 스도쿠 첫 화면 (이어 하기 · 새 게임 난이도 · 기록)
+// =====================================================================
+constexpr int SH_CONT_Y = 150, SH_CONT_H = 92;
+constexpr int SH_NEW_Y = 304, SH_NEW_H = 92, SH_NEW_W = 138, SH_NEW_GAP = 13;
+
+static bool canContinue() { return sudoku::game.active && !sudoku::game.solved; }
+
+static void shRect(int i, int& x, int& y, int& w, int& h) {
+  if (i == 0) { x = LIST_X; y = SH_CONT_Y; w = LIST_W; h = SH_CONT_H; return; }
+  x = LIST_X + (i - 1) * (SH_NEW_W + SH_NEW_GAP);
+  y = SH_NEW_Y; w = SH_NEW_W; h = SH_NEW_H;
+}
+
+static void drawShItem(int i) {
+  int x, y, w, h;
+  shRect(i, x, y, w, h);
+  display.fillRect(x, y, w, h, WHITE);
+  bool focus = (i == sel);
+  uint16_t fg = focus ? WHITE : BLACK;
+  bool enabled = (i != 0) || canContinue();
+  if (focus) box(x, y, w, h, true, 8); else box(x, y, w, h, false, 8, enabled ? 2 : 1);
+  if (i == 0) {
+    font(Ui);
+    text("이어 하기", x + 24, y + h / 2, ML_DATUM, fg);
+    char sub[40];
+    if (canContinue())
+      snprintf(sub, sizeof sub, "%s · %lu분", sudoku::levelName(sudoku::game.level),
+               (unsigned long)(sudoku::game.elapsedSec / 60));
+    else snprintf(sub, sizeof sub, "진행 중인 판 없음");
+    font(Small);
+    text(sub, x + w - 24, y + h / 2, MR_DATUM, fg);
+  } else {
+    int lv = i - 1;
+    font(Ui);
+    if (pendingNewLevel == lv) {
+      font(Small);
+      text("한 번 더", x + w / 2, y + h / 2 - 14, MC_DATUM, fg);
+      text("누르면 시작", x + w / 2, y + h / 2 + 14, MC_DATUM, fg);
+    } else {
+      text(sudoku::levelName(lv), x + w / 2, y + h / 2, MC_DATUM, fg);
+    }
+  }
+}
+
+static void drawSudokuHome() {
+  clear();
+  drawStatus("스도쿠");
+  drawIcon(ICON_SUDOKU, W / 2 - 32, 66, 4, BLACK);
+  drawShItem(0);
+  font(Small);
+  text("새 게임", LIST_X + 4, SH_NEW_Y - 34);
+  for (int i = 1; i <= 3; i++) drawShItem(i);
+
+  int y = SH_NEW_Y + SH_NEW_H + 36;
+  hline(LIST_X, y, LIST_W, 2);
+  font(Ui);
+  text("기록", LIST_X + 4, y + 18);
+  font(Small);
+  char buf[64];
+  for (int lv = 0; lv < 3; lv++) {
+    int ly = y + 72 + lv * 40;
+    text(sudoku::levelName(lv), LIST_X + 4, ly, ML_DATUM);
+    if (sudoku::stats.solved[lv])
+      snprintf(buf, sizeof buf, "%u판 · 가장 빠름 %lu분", sudoku::stats.solved[lv],
+               (unsigned long)((sudoku::stats.bestSec[lv] + 59) / 60));
+    else snprintf(buf, sizeof buf, "아직 없음");
+    text(buf, LIST_X + LIST_W - 4, ly, MR_DATUM);
+  }
+  text("▲▼ 이동 · 가운데 선택 · 길게 뒤로", W / 2, 752, TC_DATUM);
+}
+
+static void shActivate(int i) {
+  if (i == 0) {
+    if (!canContinue()) return;
+    cursor = -1;
+    go(Screen::Sudoku);
+    return;
+  }
+  int lv = i - 1;
+  if (canContinue() && pendingNewLevel != lv) {   // 진행 중인 판을 지우기 전에 한 번 더 확인
+    pendingNewLevel = lv;
+    for (int k = 1; k <= 3; k++) drawShItem(k);
+    showPart(0, SH_NEW_Y, W, SH_NEW_H);
+    return;
+  }
+  startNewSudoku(lv);
+}
+
+static void shMoveSel(int d) {
+  int old = sel;
+  sel = sel < 0 ? (d > 0 ? (canContinue() ? 0 : 1) : 3) : sel + d;
+  if (sel > 3) sel = canContinue() ? 0 : 1;
+  if (sel < 0 || (sel == 0 && !canContinue())) sel = 3;
+  if (old >= 0) drawShItem(old);
+  drawShItem(sel);
+  showPart(0, SH_CONT_Y, W, SH_NEW_Y + SH_NEW_H - SH_CONT_Y);
 }
 
 // =====================================================================
@@ -330,7 +439,7 @@ static void drawPad() {
       text("메모", x + PAD_W / 2, y + PAD_H / 2, MC_DATUM, memoMode ? WHITE : BLACK);
     }
   }
-  const char* acts[3] = {"지우기", "되돌리기", "메뉴"};
+  const char* acts[3] = {"지우기", "되돌리기", "나가기"};
   font(Ui);
   for (int k = 0; k < 3; k++) {
     int x = PAD_X + k * (ACT_W + PAD_GAP);
@@ -350,7 +459,7 @@ static void drawSolvedBanner() {
   font(Ui);
   text(buf, W / 2, y + 112, MC_DATUM);
   font(Small);
-  text("화면을 누르면 퍼즐 목록으로", W / 2, y + 160, MC_DATUM);
+  text("화면을 누르면 돌아갑니다", W / 2, y + 160, MC_DATUM);
 }
 
 static void drawSudoku() {
@@ -401,6 +510,7 @@ static void drawCurrent() {
     case Screen::PuzzleList:
     case Screen::Settings: drawList(); break;
     case Screen::Weather: drawWeather(); break;
+    case Screen::SudokuHome: drawSudokuHome(); break;
     case Screen::Sudoku: drawSudoku(); break;
     case Screen::TouchTest: drawTouchTest(); break;
   }
@@ -413,7 +523,7 @@ static void leaveSudoku() {
   movesSinceSave = 0;
 }
 
-static void go(Screen s, bool clean = false) {
+static void go(Screen s, bool clean) {
   leaveSudoku();
   screen = s;
   sel = -1;
@@ -440,13 +550,15 @@ static void back() {
     case Screen::Home: break;
     case Screen::Menu: go(Screen::Home); break;
     case Screen::TouchTest: go(Screen::Settings); break;
+    case Screen::Sudoku: go(Screen::SudokuHome); break;
+    case Screen::SudokuHome: go(Screen::PuzzleList); break;
     default: go(Screen::Menu); break;
   }
 }
 
 static void startNewSudoku(int level) {
   leaveSudoku();
-  screen = Screen::PuzzleList;
+  screen = Screen::SudokuHome;
   message("새 문제를 만드는 중…", "답이 하나뿐인 문제를 고르고 있어요");
   sudoku::newGame(level);
   cursor = -1;
@@ -482,20 +594,7 @@ static void activate(int i) {
     else if (i == 2) go(Screen::PuzzleList);
     else go(Screen::Settings);
   } else if (screen == Screen::PuzzleList) {
-    if (i == 0) { cursor = -1; go(Screen::Sudoku); }
-    else if (i >= 1 && i <= 3) {
-      int lv = i - 1;
-      const auto& g = sudoku::game;
-      bool hasProgress = g.active && !g.solved;
-      if (hasProgress && pendingNewLevel != lv) {
-        pendingNewLevel = lv;          // 진행 중인 판을 지우기 전에 한 번 더 확인
-        buildItems();
-        for (int k = 1; k <= 3; k++) drawItem(k);
-        showPart(LIST_X, itemY(1), LIST_W, itemY(3) + itemH - itemY(1));
-        return;
-      }
-      startNewSudoku(lv);
-    }
+    if (i == 0) go(Screen::SudokuHome);
   } else if (screen == Screen::Settings) {
     if (i == 0) doTimeSync();
     else if (i == 1) { drawCurrent(); showFull(); }
@@ -529,6 +628,7 @@ static void refreshSudokuBody() {
     sudoku::game.elapsedSec += (millis() - sudokuEnterMs) / 1000;
     justSolved = true;
     sudoku::save();
+    sudoku::recordSolve(sudoku::game.level, sudoku::game.elapsedSec);
   }
   if (sudoku::game.solved) drawSolvedBanner();
   if (justSolved) showFull();
@@ -537,13 +637,13 @@ static void refreshSudokuBody() {
 }
 
 static void sudokuAction(int k) {  // 0 지우기, 1 되돌리기, 2 메뉴
-  if (k == 2) { go(Screen::Menu); return; }
+  if (k == 2) { go(Screen::SudokuHome); return; }
   bool changed = (k == 0) ? (cursor >= 0 && sudoku::clearCell(cursor)) : sudoku::undo();
   if (changed) refreshSudokuBody();
 }
 
 static void sudokuTap(int x, int y) {
-  if (sudoku::game.solved) { go(Screen::PuzzleList); return; }
+  if (sudoku::game.solved) { go(Screen::SudokuHome); return; }
   // 판
   if (x >= BX && x < BX + 9 * CS && y >= BY && y < BY + 9 * CS) {
     cursor = ((y - BY) / CS) * 9 + (x - BX) / CS;
@@ -593,7 +693,7 @@ static void onTap(int x, int y) {
     if (x >= HOME_CONT_X && x < HOME_CONT_X + HOME_CONT_W && y >= HOME_CONT_Y && y < HOME_CONT_Y + HOME_CONT_H) {
       const auto& g = sudoku::game;
       if (g.active && !g.solved) { cursor = -1; go(Screen::Sudoku); }
-      else go(Screen::PuzzleList);
+      else go(Screen::SudokuHome);
     } else {
       go(Screen::Menu);
     }
@@ -601,6 +701,14 @@ static void onTap(int x, int y) {
   }
   if (y < STATUS_H) { back(); return; }
   if (screen == Screen::Sudoku) { sudokuTap(x, y); return; }
+  if (screen == Screen::SudokuHome) {
+    for (int i = 0; i < 4; i++) {
+      int bx, by, bw, bh;
+      shRect(i, bx, by, bw, bh);
+      if (x >= bx && x < bx + bw && y >= by && y < by + bh) { shActivate(i); return; }
+    }
+    return;
+  }
   if (screen == Screen::Menu || screen == Screen::PuzzleList || screen == Screen::Settings) {
     for (int i = 0; i < itemCount; i++) {
       int iy = itemY(i);
@@ -633,7 +741,12 @@ static void onButton(const board::ButtonEvent& e) {
     case Screen::Sudoku:
       if (e.btn == Btn::Up) sudokuAction(1);          // 되돌리기
       else if (e.btn == Btn::Down) sudokuAction(0);   // 지우기
-      else if (e.btn == Btn::Ok) go(Screen::Menu);
+      else if (e.btn == Btn::Ok) go(Screen::SudokuHome);
+      break;
+    case Screen::SudokuHome:
+      if (e.btn == Btn::Up) shMoveSel(-1);
+      else if (e.btn == Btn::Down) shMoveSel(1);
+      else if (e.btn == Btn::Ok) shActivate(sel);
       break;
     case Screen::TouchTest:
       if (e.btn == Btn::Ok) go(Screen::Settings);
@@ -674,6 +787,7 @@ void setup() {
     while (true) delay(1000);
   }
   sudoku::load();
+  sudoku::loadStats();
 
   struct tm t;
   if (!nowTime(t) && WIFI_SSID[0]) {
