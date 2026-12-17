@@ -5,7 +5,8 @@
 #pragma once
 
 // ---- Wi-Fi (시간 맞추기에 사용, 2.4GHz만 됩니다) --------------------
-// 비워 두면 Wi-Fi 없이 기기 안의 시계(RTC)만 씁니다.
+// 웹 설치 페이지에서 Wi-Fi를 넣었다면 그 값을 먼저 씁니다. 여기는 비워 두어도 됩니다.
+// 둘 다 비어 있으면 Wi-Fi 없이 기기 안의 시계(RTC)만 씁니다.
 #define WIFI_SSID      ""
 #define WIFI_PASSWORD  ""
 
@@ -28,4 +29,5 @@
 // 아무 조작이 없으면 이 시간(초) 뒤에 잠듭니다. 잠든 동안에도 1분마다 시계가 바뀝니다.
 #define IDLE_SLEEP_SECONDS 45
 
-#define FIRMWARE_VERSION "시제품 0.1"
+#define FIRMWARE_VERSION "시제품 0.2"
+#define FIRMWARE_VERSION_WEB "0.2.0"   // 웹 설치 페이지의 manifest.json version과 같게

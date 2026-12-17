@@ -9,6 +9,7 @@
 #include "futoshiki.h"
 #include "kenken.h"
 #include "nonogram.h"
+#include "improv.h"
 #include <Preferences.h>
 #include "icons.h"
 
@@ -283,7 +284,7 @@ static void buildItems() {
     }
   } else if (screen == Screen::Settings) {
     itemCount = 4;
-    setItem(0, "시간 맞추기", WIFI_SSID[0] ? "Wi-Fi" : "Wi-Fi 설정 필요", WIFI_SSID[0] != 0);
+    setItem(0, "시간 맞추기", improv::hasWifi() ? improv::ssid() : "Wi-Fi 설정 필요", improv::hasWifi());
     setItem(1, "화면 깨끗하게", "잔상 지우기");
     setItem(2, "터치 확인", "누른 곳 표시");
     setItem(3, "전원 끄기", "▲▼ 함께 3초도 됨");
@@ -1098,8 +1099,8 @@ static void startNewGame(int level) {
 }
 
 static void doTimeSync() {
-  message("시간 맞추는 중…", WIFI_SSID);
-  bool ok = board::syncTimeWithWifi(WIFI_SSID, WIFI_PASSWORD);
+  message("시간 맞추는 중…", improv::ssid());
+  bool ok = board::syncTimeWithWifi(improv::ssid(), improv::password());
   message(ok ? "시간을 맞췄습니다" : "시간을 맞추지 못했습니다",
           ok ? nullptr : "Wi-Fi 이름·비밀번호와 2.4GHz인지 확인해 주세요");
   delay(1500);
@@ -1524,6 +1525,7 @@ void setup() {
   Serial.begin(115200);
   delay(200);
   Serial.println("[sticky-puzzle] start");
+  improv::loadWifi();
   if (!gfx::begin()) {
     while (true) delay(1000);
   }
@@ -1538,9 +1540,9 @@ void setup() {
   loadLastGame();
 
   struct tm t;
-  if (!nowTime(t) && WIFI_SSID[0]) {
-    message("시간 맞추는 중…", WIFI_SSID);
-    board::syncTimeWithWifi(WIFI_SSID, WIFI_PASSWORD);
+  if (!nowTime(t) && improv::hasWifi()) {
+    message("시간 맞추는 중…", improv::ssid());
+    board::syncTimeWithWifi(improv::ssid(), improv::password());
   }
   screen = Screen::Home;
   drawHome();
@@ -1550,6 +1552,12 @@ void setup() {
 }
 
 void loop() {
+  // 웹 설치 페이지에서 USB로 Wi-Fi를 넣으면 저장하고 시계를 맞춘 뒤 화면을 새로 그림
+  if (improv::poll()) {
+    lastInputMs = millis();
+    drawCurrent();
+    showFull();
+  }
   int16_t x, y;
   if (board::pollTap(x, y)) {
     lastInputMs = millis();
@@ -1568,8 +1576,9 @@ void loop() {
   }
 
   // 한동안 조작이 없으면 잠들기 (다음 분이 되면 깨어나 시계를 바꿈)
-  if (screen != Screen::TouchTest && millis() - lastInputMs > (uint32_t)IDLE_SLEEP_SECONDS * 1000 &&
-      !board::anyButtonDown()) {
+  // USB가 꽂혀 있으면 잠들지 않음 (웹 설치 페이지와 이야기할 수 있게)
+  if (screen != Screen::TouchTest && !board::externalPower() &&
+      millis() - lastInputMs > (uint32_t)IDLE_SLEEP_SECONDS * 1000 && !board::anyButtonDown()) {
     pauseTimer();
     if (isPlay() && movesSinceSave > 0) { gSave(); movesSinceSave = 0; }
     struct tm t;

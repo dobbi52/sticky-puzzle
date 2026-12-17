@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sticky 퍼즐 설치</title>
+<meta name="description" content="reTerminal Sticky에 Sticky 퍼즐 펌웨어를 브라우저에서 바로 설치합니다.">
+<script type="module" src="ewt/install-button.js"></script>
+<style>
+  :root { --ink:#111; --paper:#fff; --line:#111; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#e9e9e6; color:var(--ink); font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; line-height:1.6; }
+  .page { max-width: 640px; margin: 24px auto; background: var(--paper); border: 3px solid var(--line); }
+  header { background: var(--ink); color: var(--paper); padding: 14px 20px; display:flex; justify-content:space-between; align-items:center; }
+  header h1 { margin:0; font-size: 22px; letter-spacing: .5px; }
+  header span { font-size: 14px; opacity:.85; }
+  section { padding: 18px 20px; border-top: 2px solid var(--line); }
+  section:first-of-type { border-top: 0; }
+  h2 { font-size: 17px; margin: 0 0 8px; }
+  ol { margin: 0; padding-left: 22px; }
+  li { margin: 4px 0; }
+  .install { text-align:center; padding: 26px 20px; }
+  esp-web-install-button button[slot="activate"] {
+    font: inherit; font-size: 20px; font-weight: 700; padding: 14px 40px; border: 3px solid var(--ink);
+    background: var(--ink); color: var(--paper); cursor: pointer; border-radius: 6px;
+  }
+  esp-web-install-button button[slot="activate"]:active { transform: translateY(1px); }
+  .note { font-size: 14px; color:#444; }
+  .warn { border: 2px solid var(--ink); padding: 10px 14px; margin-top: 10px; font-size: 15px; }
+  code { background:#f1f1ee; padding: 1px 5px; border-radius: 3px; }
+  a { color: var(--ink); }
+  footer { border-top: 2px solid var(--line); padding: 10px 20px; font-size: 13px; color:#555; display:flex; justify-content:space-between; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header><h1>Sticky 퍼즐 설치</h1><span>버전 0.2.0</span></header>
+
+  <section>
+    <h2>준비</h2>
+    <ol>
+      <li>PC의 <b>크롬</b>이나 <b>엣지</b>로 이 페이지를 엽니다. (폰·사파리·파이어폭스는 안 됩니다)</li>
+      <li>Sticky를 <b>데이터용 USB-C 케이블</b>로 PC에 꽂습니다. 충전 전용 케이블은 연결이 안 됩니다.</li>
+    </ol>
+  </section>
+
+  <section class="install">
+    <esp-web-install-button manifest="manifest.json">
+      <button slot="activate">설치하기</button>
+      <span slot="unsupported">이 브라우저에서는 설치할 수 없습니다. PC의 크롬이나 엣지로 열어 주세요.</span>
+      <span slot="not-allowed">보안 연결(https)에서만 설치할 수 있습니다.</span>
+    </esp-web-install-button>
+    <p class="note">설치 창은 영어로 나옵니다. 아래 순서대로 누르면 됩니다.</p>
+  </section>
+
+  <section>
+    <h2>설치 순서</h2>
+    <ol>
+      <li><b>설치하기</b>를 누르면 연결할 장치 목록이 뜹니다. <code>USB Single Serial</code> 또는 <code>CH343</code>이 들어간 항목을 고르고 <b>연결</b>을 누릅니다.</li>
+      <li><b>INSTALL STICKY 퍼즐</b>을 누릅니다.</li>
+      <li><b>처음 설치할 때만</b> <code>Erase device</code>에 체크하고 <b>NEXT</b> → <b>INSTALL</b>을 누릅니다. 나중에 새 버전으로 바꿀 때는 체크하지 않아야 퍼즐 기록이 남습니다.</li>
+      <li>1~2분 기다리면 <code>Installation complete!</code>가 뜨고 기기가 다시 켜집니다. <b>NEXT</b>를 누릅니다.</li>
+      <li>Wi-Fi 화면이 나오면 <b>Network</b>에서 집 Wi-Fi를 고르고 <b>Password</b>에 비밀번호를 넣은 뒤 <b>CONNECT</b>를 누릅니다. 연결되면 기기 시계가 저절로 맞춰집니다. (2.4GHz Wi-Fi만 됩니다. 건너뛰려면 <b>SKIP</b>)</li>
+    </ol>
+    <div class="warn">
+      처음 설치하면 기본 앱(Seeedash)이 지워집니다. 다시 쓰고 싶으면 Seeed 공식 펌웨어 페이지에서 되돌릴 수 있습니다.<br>
+      <a href="https://www.seeedstudio.com/sticky/playground/official-firmware/" target="_blank" rel="noopener">https://www.seeedstudio.com/sticky/playground/official-firmware/</a>
+    </div>
+  </section>
+
+  <section>
+    <h2>잘 안 될 때</h2>
+    <ol>
+      <li><b>장치 목록이 비어 있으면</b>: 케이블을 다른 것으로 바꾸거나 다른 USB 포트에 꽂아 봅니다. 윈도우에서 계속 안 보이면 CH343 드라이버를 설치합니다.<br>
+        <a href="https://www.wch-ic.com/downloads/CH343SER_EXE.html" target="_blank" rel="noopener">https://www.wch-ic.com/downloads/CH343SER_EXE.html</a></li>
+      <li><b>Failed to initialize</b>가 뜨면: 기기를 껐다 켜고 다시 <b>설치하기</b>를 누릅니다.</li>
+      <li><b>Wi-Fi 화면이 안 나오면</b>: 설치는 된 것입니다. 기기를 USB에 꽂아 둔 채 이 페이지에서 <b>설치하기</b>를 다시 누르고 장치를 고르면 <b>Change Wi-Fi</b>가 나옵니다.</li>
+      <li><b>Wi-Fi를 바꾸고 싶을 때</b>: 위와 같은 방법으로 <b>Change Wi-Fi</b>를 누릅니다.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>설치하면 들어 있는 것</h2>
+    <p style="margin:0">시계 · 스도쿠 · 후토시키 · 켄켄 · 노노그램(그림 20개)<br>
+    설치 전에 폰에서 먼저 눌러 보려면 <a href="../">미리보기</a>를 여세요.</p>
+  </section>
+
+  <footer><span>Sticky 퍼즐</span><a href="https://github.com/dobbi52/sticky-puzzle" target="_blank" rel="noopener">GitHub</a></footer>
+</div>
+</body>
+</html>

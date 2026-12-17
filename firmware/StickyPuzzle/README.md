@@ -4,6 +4,16 @@ reTerminal Sticky에서 시계 + 퍼즐을 쓰는 펌웨어입니다.
 이번 시제품에 들어 있는 것: 홈(시계), 메뉴, 퍼즐 목록, 스도쿠, 후토시키, 켄켄, 노노그램, 설정, 터치 확인.
 날씨는 자리만 있고 다음 단계에서 붙입니다.
 
+## 0. 가장 쉬운 방법: 웹에서 설치
+
+PC의 크롬이나 엣지로 아래 주소를 열고 `설치하기`를 누르면 됩니다. Arduino IDE가 필요 없고, 설치가 끝나면 같은 창에서 Wi-Fi를 넣습니다.
+https://dobbi52.github.io/sticky-puzzle/install/
+
+새 버전을 올릴 때는 `tools/build_install.sh`로 `install/firmware`의 파일을 다시 만들고,
+`config.h`의 `FIRMWARE_VERSION_WEB`과 `install/manifest.json`의 `version`을 같이 올립니다.
+
+아래 1~3은 Arduino IDE로 직접 올리는 방법입니다.
+
 ## 1. 공장 펌웨어 백업 (처음 한 번)
 
 공장 펌웨어에는 기기마다 다른 정보가 들어 있어서 먼저 통째로 백업해 둡니다.
@@ -78,6 +88,7 @@ https://www.seeedstudio.com/sticky/playground/official-firmware/
 - `futoshiki.*` 후토시키 6×6 (같은 구조)
 - `kenken.*` 켄켄 6×6 (같은 구조, 묶음 나누기와 계산)
 - `nonogram.*`, `nonogram_pics.h` 노노그램 10×10 (줄 단위 풀이기, 그림 20개)
+- `improv.*` 웹 설치 페이지에서 USB로 Wi-Fi를 넣는 부분 (Improv Serial). USB가 꽂혀 있으면 잠들지 않습니다.
 - `board.*` 전원, 버튼, 터치(GT911), 시계(PCF8563), 배터리(BQ27220)
 - `gfx.*` 글꼴과 화면 갱신
 - `src/fonts/` 갈무리(Galmuri, Lee Minseo, SIL Open Font License, 라이선스는 Galmuri-OFL.txt)에서 필요한 글자만 뽑은 글꼴
