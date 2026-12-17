@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Sticky 퍼즐 미리보기</title>
-<meta name="claude:search" content="작은 흑백 전자잉크 기기용 시계·퍼즐(스도쿠·후토시키·켄켄) 펌웨어를 휴대폰에서 미리 만져 보는 시뮬레이터입니다. 픽셀 글꼴로 그린 세로 화면에서 홈 시계, 메뉴, 스도쿠(메모·되돌리기·지우기)를 터치와 옆 버튼으로 조작합니다. 실제 크기 보기와 전자잉크 깜빡임 흉내를 켜고 끌 수 있습니다.">
+<meta name="claude:search" content="작은 흑백 전자잉크 기기용 시계·퍼즐(스도쿠·후토시키·켄켄·노노그램) 펌웨어를 휴대폰에서 미리 만져 보는 시뮬레이터입니다. 픽셀 글꼴로 그린 세로 화면에서 홈 시계, 메뉴, 스도쿠(메모·되돌리기·지우기)를 터치와 옆 버튼으로 조작합니다. 실제 크기 보기와 전자잉크 깜빡임 흉내를 켜고 끌 수 있습니다.">
 <style>
 /*FONTS*/
 html,body{margin:0;background:#2b2b2a;color:#e8e6df;font-family:G11,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -100,7 +100,7 @@ function present(kind='part'){
   })();
 }
 
-const ICONS = {"clock": [0, 0, 520192, 4193792, 7868160, 31654848, 61015264, 119735408, 100761648, 201424920, 503415004, 419528716, 402751500, 805404678, 805404678, 922861574, 922861686, 805433462, 805320710, 805314054, 402654220, 452985036, 469762076, 201326616, 101712944, 119587952, 58769632, 31507392, 7868160, 4193792, 520192, 0], "weather": [12582912, 549453824, 1891663872, 939638784, 284917760, 33357824, 59637760, 100859904, 235110400, 3959521280, 3959552000, 201849856, 235802112, 102500096, 196608896, 502268288, 954204400, 274727160, 31457308, 65011718, 117440519, 201326595, 469762051, 402653187, 402653191, 402653190, 469762076, 201326616, 117440528, 67108832, 33554400, 0], "puzzle": [0, 0, 983040, 2064384, 3194880, 6316032, 6316032, 6316032, 6316032, 264257280, 260054784, 201327360, 201327360, 234881792, 50332472, 25166716, 12583366, 6291587, 6291459, 6291459, 6291587, 12583366, 25166716, 50332472, 234881792, 201327360, 201327360, 268435200, 268435200, 0, 0, 0], "settings": [0, 8192, 516096, 516096, 17293440, 59236800, 133167072, 268435440, 133963744, 133171168, 65266624, 29880768, 26212544, 60701920, 2134646398, 2134380158, 1060638334, 1060638334, 1060904574, 60701920, 26212544, 63435200, 132375520, 133171168, 268181488, 134217696, 59240896, 17031296, 253952, 253952, 253952, 0], "sudoku": [0, 2147483646, 2147483646, 1613761542, 1613761542, 1731202166, 1731202166, 1731202166, 1613761542, 1613761542, 2147483646, 2147483646, 1613761542, 1613761542, 1613761542, 1613876230, 1613876230, 1613876230, 1613761542, 1613761542, 2147483646, 2147483646, 1613761542, 1613761542, 1613761542, 1613761654, 1613761654, 1613761654, 1613761542, 2147483646, 2147483646, 0], "futoshiki": [0, 0, 0, 0, 0, 0, 0, 0, 4292872191, 4292900863, 3227575811, 3227575811, 3227633155, 3227747843, 3227977219, 3227977219, 3228435971, 3227977219, 3227977219, 3227747843, 3227633155, 3227575811, 4292929535, 4292900863, 0, 0, 0, 0, 0, 0, 0, 0], "kenken": [0, 4294959104, 4294959104, 3221250048, 3246415872, 3246415872, 3354419200, 3354419200, 3246415872, 3246415872, 3246415872, 3221250048, 3221250048, 3221250048, 3221258239, 3221258239, 3221225475, 3221225475, 3221225475, 3221225475, 3221225475, 3221225475, 3221225475, 3221225475, 3221225475, 3221225475, 3221225475, 3221225475, 3221225475, 4294967295, 4294967295, 0]};
+const ICONS = {"clock": [0, 0, 520192, 4193792, 7868160, 31654848, 61015264, 119735408, 100761648, 201424920, 503415004, 419528716, 402751500, 805404678, 805404678, 922861574, 922861686, 805433462, 805320710, 805314054, 402654220, 452985036, 469762076, 201326616, 101712944, 119587952, 58769632, 31507392, 7868160, 4193792, 520192, 0], "weather": [12582912, 549453824, 1891663872, 939638784, 284917760, 33357824, 59637760, 100859904, 235110400, 3959521280, 3959552000, 201849856, 235802112, 102500096, 196608896, 502268288, 954204400, 274727160, 31457308, 65011718, 117440519, 201326595, 469762051, 402653187, 402653191, 402653190, 469762076, 201326616, 117440528, 67108832, 33554400, 0], "puzzle": [0, 0, 983040, 2064384, 3194880, 6316032, 6316032, 6316032, 6316032, 264257280, 260054784, 201327360, 201327360, 234881792, 50332472, 25166716, 12583366, 6291587, 6291459, 6291459, 6291587, 12583366, 25166716, 50332472, 234881792, 201327360, 201327360, 268435200, 268435200, 0, 0, 0], "settings": [0, 8192, 516096, 516096, 17293440, 59236800, 133167072, 268435440, 133963744, 133171168, 65266624, 29880768, 26212544, 60701920, 2134646398, 2134380158, 1060638334, 1060638334, 1060904574, 60701920, 26212544, 63435200, 132375520, 133171168, 268181488, 134217696, 59240896, 17031296, 253952, 253952, 253952, 0], "sudoku": [0, 2147483646, 2147483646, 1613761542, 1613761542, 1731202166, 1731202166, 1731202166, 1613761542, 1613761542, 2147483646, 2147483646, 1613761542, 1613761542, 1613761542, 1613876230, 1613876230, 1613876230, 1613761542, 1613761542, 2147483646, 2147483646, 1613761542, 1613761542, 1613761542, 1613761654, 1613761654, 1613761654, 1613761542, 2147483646, 2147483646, 0], "futoshiki": [0, 0, 0, 0, 0, 0, 0, 0, 4292872191, 4292900863, 3227575811, 3227575811, 3227633155, 3227747843, 3227977219, 3227977219, 3228435971, 3227977219, 3227977219, 3227747843, 3227633155, 3227575811, 4292929535, 4292900863, 0, 0, 0, 0, 0, 0, 0, 0], "kenken": [0, 4294959104, 4294959104, 3221250048, 3246415872, 3246415872, 3354419200, 3354419200, 3246415872, 3246415872, 3246415872, 3221250048, 3221250048, 3221250048, 3221258239, 3221258239, 3221225475, 3221225475, 3221225475, 3221225475, 3221225475, 3221225475, 3221225475, 3221225475, 3221225475, 3221225475, 3221225475, 3221225475, 3221225475, 4294967295, 4294967295, 0], "nonogram": [0, 0, 0, 24576, 24600, 811800, 811800, 811800, 0, 0, 4194302, 4194302, 255817798, 255817798, 4159558, 4194302, 3213382, 1060207582, 1060207582, 3242974, 4194302, 3213382, 120682566, 120682566, 3242054, 4194302, 3213382, 524225502, 524225502, 4194302, 4194302, 0]};
 function drawIcon(ic, x, y, scale, color){
   ctx.fillStyle = color;
   for (let r = 0; r < 32; r++) for (let c = 0; c < 32; c++) if ((ic[r] >>> (31 - c)) & 1) ctx.fillRect(x + c*scale, y + r*scale, scale, scale);
@@ -418,20 +418,109 @@ const kCount = val => kgame.value.filter(x => x === val).length;
 function kCheckSolved(){ for (let i = 0; i < KCELLS; i++) if (kgame.value[i] !== kgame.solution[i]) return false; kgame.solved = true; return true; }
 const kLabel = k => String(kgame.target[k]) + K_OPS[kgame.op[k]];
 
+
+// ---------------------------------------------------------------- 노노그램 10x10
+// 그림 문제 20개(논리만으로 풀리는 것만) + 무작위 문제(난이도 = 칠한 칸 비율, 논리만으로 풀리는 것만)
+const NN = 10, NCELLS = 100;
+const NONO_PICS = [{"n":"하트","r":["..........",".##....##.","####..####","##########","##########",".########.","..######..","...####...","....##....",".........."]},{"n":"고양이","r":[".#......#.",".##....##.",".########.","##.####.##","##########","###.##.###",".###..###.","..######..",".#..##..#.","##########"]},{"n":"집","r":["....##....","...####...","..######..",".########.","##########",".#......#.",".#.##.#.#.",".#.##...#.",".#.##...#.",".########."]},{"n":"나무","r":["....##....","...####...","..######..",".###.####.","..######..",".####.###.","##########","....##....","....##....","..######.."]},{"n":"물고기","r":["..........","....###...","#..#####..","##.######.","#######.##","##########","##.######.","#..#####..","....###...",".........."]},{"n":"우산","r":["....##....","..######..",".########.","##########","#.#.##.#.#","....##....","....##....","....##....",".##.##....","..###....."]},{"n":"별","r":["....##....","....##....","...####...","##########",".########.","..######..","..######..",".###..###.",".##....##.","##......##"]},{"n":"컵","r":["...#..#...","..#..#....","...#..#...","..........","########..","##########","########.#","##########",".######...","..####...."]},{"n":"열쇠","r":["..####....",".##..##...",".#....#...",".##..##...","..####....","...##.....","...##.....","...####...","...##.....","...###...."]},{"n":"달","r":["...####...","..##......",".##.......","###.......","###.......","###.......","###.......",".###....#.","..#######.","...#####.."]},{"n":"버섯","r":["...####...",".##.##.##.","##########","#.###.####","##########","..#....#..","..#.##.#..","..#....#..","..#....#..","...####..."]},{"n":"새","r":["..........","...##.....","..#.###...",".######...","...#####..","...######.","..########","...######.","....#..#..","...##.##.."]},{"n":"배","r":["....#.....","....##....","....###...","....####..","....#####.","....#.....","##########",".########.","..######..",".........."]},{"n":"사과","r":[".....#....","....#.##..",".###.###..","##########","#.########","#.########","##########","##########",".########.","..##..##.."]},{"n":"종","r":["....##....","...####...","..######..","..######..","..######..",".########.",".########.","##########","..........","....##...."]},{"n":"음표","r":["...#######","...#######","...#.....#","...#.....#","...#.....#","...#.....#",".###...###","####..####","####..####",".##....##."]},{"n":"로켓","r":["....##....","...####...","...#..#...","...####...","...####...","..######..",".##.##.##.","##..##..##","#...##...#","...#..#..."]},{"n":"꽃","r":["..#.##.#..","..######..","..######..","...####...","....##....",".##.##.##.","..######..","....##....","....##....","..######.."]},{"n":"해","r":["....##....",".#..##..#.","..######..",".##.##.##.","##########","###....###",".########.","..######..",".#..##..#.","....##...."]},{"n":"강아지","r":["##......##","###....###","##.####.##","#.######.#",".##.##.##.",".########.","..##..##..","..#.##.#..","...####...","....##...."]}];
+let ngame = store.get('sticky-nono') || { active:false };
+let nstats = store.get('sticky-nono-stats') || { solved:[0,0,0], best:[0,0,0] };
+let npics = store.get('sticky-nono-pics') || 0;          // 다 푼 그림 (비트)
+let nundo = [], ngroup = 0, nMode = 0;                    // nMode 0 칠하기, 1 X 표시
+function nSave(){ store.set('sticky-nono', ngame); }
+function nRecordSolve(){
+  if (ngame.level === 3){ npics |= (1 << ngame.pic); store.set('sticky-nono-pics', npics); return; }
+  const lv = ngame.level, sec = ngame.elapsed; nstats.solved[lv]++; if (!nstats.best[lv] || sec < nstats.best[lv]) nstats.best[lv] = sec; store.set('sticky-nono-stats', nstats);
+}
+const nPicDone = () => { let c = 0; for (let k = 0; k < NONO_PICS.length; k++) if (npics & (1<<k)) c++; return c; };
+const nNextPic = () => { for (let k = 0; k < NONO_PICS.length; k++) if (!(npics & (1<<k))) return k; return -1; };
+function nClue(line){ const c = []; let run = 0; for (const v of line){ if (v === 1) run++; else if (run){ c.push(run); run = 0; } } if (run) c.push(run); return c; }
+const nRow = (g, r) => g.slice(r*NN, r*NN+NN);
+const nCol = (g, c) => { const l = []; for (let r = 0; r < NN; r++) l.push(g[r*NN+c]); return l; };
+// 한 줄 풀기: known -1 모름, 0 빈칸, 1 칠함. 모순이면 null
+function nSolveLine(cl, known){
+  const n = known.length, canF = new Array(n).fill(false), canE = new Array(n).fill(false), cur = new Array(n).fill(0);
+  let any = false;
+  (function place(ci, pos){
+    if (ci === cl.length){
+      for (let i = pos; i < n; i++) if (known[i] === 1) return;
+      for (let i = 0; i < n; i++){ if (i < pos && cur[i]) canF[i] = true; else canE[i] = true; }
+      any = true; return;
+    }
+    const len = cl[ci]; let rest = 0; for (let k = ci+1; k < cl.length; k++) rest += cl[k]+1;
+    for (let st = pos; st+len+rest <= n; st++){
+      if (st > pos && known[st-1] === 1) break;
+      let ok = true; for (let i = st; i < st+len; i++) if (known[i] === 0){ ok = false; break; }
+      if (ok && st+len < n && known[st+len] === 1) ok = false;
+      if (ok){ for (let i = pos; i < st; i++) cur[i] = 0; for (let i = st; i < st+len; i++) cur[i] = 1; if (st+len < n) cur[st+len] = 0; place(ci+1, Math.min(n, st+len+1)); }
+      if (known[st] === 1) break;
+    }
+  })(0, 0);
+  if (!any) return null;
+  return known.map((v,i) => v !== -1 ? v : canF[i] && !canE[i] ? 1 : canE[i] && !canF[i] ? 0 : -1);
+}
+// 줄 단위 논리만으로 끝까지 풀리면 true (= 답이 하나)
+function nLogicSolvable(sol){
+  const rows = [], cols = []; for (let k = 0; k < NN; k++){ rows.push(nClue(nRow(sol,k))); cols.push(nClue(nCol(sol,k))); }
+  const g = new Array(NCELLS).fill(-1); let changed = true;
+  while (changed){
+    changed = false;
+    for (let r = 0; r < NN; r++){ const ln = nRow(g,r), out = nSolveLine(rows[r], ln); if (!out) return false; for (let c = 0; c < NN; c++) if (out[c] !== ln[c]){ g[r*NN+c] = out[c]; changed = true; } }
+    for (let c = 0; c < NN; c++){ const ln = nCol(g,c), out = nSolveLine(cols[c], ln); if (!out) return false; for (let r = 0; r < NN; r++) if (out[r] !== ln[r]){ g[r*NN+c] = out[r]; changed = true; } }
+  }
+  return g.every(v => v !== -1);
+}
+const N_DENSITY = [0.65, 0.56, 0.47];
+function nNewGame(level, pic){
+  let sol;
+  if (level === 3) sol = NONO_PICS[pic].r.join('').split('').map(ch => ch === '#' ? 1 : 0);
+  else for (let t = 0; t < 500; t++){ sol = [...Array(NCELLS)].map(() => Math.random() < N_DENSITY[level] ? 1 : 0); if (nLogicSolvable(sol)) break; }
+  const rows = [], cols = []; for (let k = 0; k < NN; k++){ rows.push(nClue(nRow(sol,k))); cols.push(nClue(nCol(sol,k))); }
+  ngame = { level, pic: level === 3 ? pic : -1, sol, rows, cols, cells: new Array(NCELLS).fill(0), elapsed: 0, solved: false, active: true };
+  nundo = []; nMode = 0; nSave();
+}
+function nTapCell(i){
+  if (ngame.solved) return false;
+  const old = ngame.cells[i], nv = nMode === 0 ? (old === 1 ? 0 : 1) : (old === 2 ? 0 : 2);
+  ngroup++; nundo.push({ i, v: old, g: ngroup }); if (nundo.length > 300) nundo.shift();
+  ngame.cells[i] = nv; return true;
+}
+function nUndo(){
+  if (!nundo.length) return false;
+  const g = nundo[nundo.length-1].g;
+  while (nundo.length && nundo[nundo.length-1].g === g){ const e = nundo.pop(); ngame.cells[e.i] = e.v; }
+  ngame.solved = false; return true;
+}
+function nRestart(){ if (ngame.solved) return false; ngroup++; for (let i = 0; i < NCELLS; i++) if (ngame.cells[i]){ nundo.push({ i, v: ngame.cells[i], g: ngroup }); ngame.cells[i] = 0; } return true; }
+const nSame = (a, b) => a.length === b.length && a.every((v,k) => v === b[k]);
+// 줄 상태: 0 보통, 1 단서와 맞음, 2 칠한 칸이 너무 많음
+function nLineState(line, cl){
+  const filled = line.filter(v => v === 1).length, need = cl.reduce((a,b) => a+b, 0);
+  if (filled > need) return 2;
+  return nSame(nClue(line), cl) ? 1 : 0;
+}
+function nCheckSolved(){
+  for (let k = 0; k < NN; k++) if (!nSame(nClue(nRow(ngame.cells,k)), ngame.rows[k]) || !nSame(nClue(nCol(ngame.cells,k)), ngame.cols[k])) return false;
+  for (let i = 0; i < NCELLS; i++) if (ngame.cells[i] === 2) ngame.cells[i] = 0;   // 다 풀면 X 표시는 지움
+  ngame.solved = true; return true;
+}
+const nLevelName = g => g.level === 3 ? `그림 ${g.pic+1}` : LEVEL_NAMES[g.level];
+
 // ---------------------------------------------------------------- 게임 공통 (curGame 기준)
 let curGame = store.get('sticky-last') || 0;
-const CG = () => [game, fgame, kgame][curGame];
-const CST = () => [stats, fstats, kstats][curGame];
-const gTitle = () => ['스도쿠','후토시키','켄켄'][curGame];
-const gIcon = () => [ICONS.sudoku, ICONS.futoshiki, ICONS.kenken][curGame];
-const gPlay = () => ['Sudoku','Futoshiki','Kenken'][curGame];
-const gSave = () => [saveGame, fSave, kSave][curGame]();
-const gNew = lv => [newGame, fNewGame, kNewGame][curGame](lv);
+const CG = () => [game, fgame, kgame, ngame][curGame];
+const CST = () => [stats, fstats, kstats, nstats][curGame];
+const gTitle = () => ['스도쿠','후토시키','켄켄','노노그램'][curGame];
+const gIcon = () => [ICONS.sudoku, ICONS.futoshiki, ICONS.kenken, ICONS.nonogram][curGame];
+const gPlay = () => ['Sudoku','Futoshiki','Kenken','Nonogram'][curGame];
+const gSave = () => [saveGame, fSave, kSave, nSave][curGame]();
+const gNew = lv => [newGame, fNewGame, kNewGame, nNewGame][curGame](lv, lv === 3 ? (nNextPic() >= 0 ? nNextPic() : Math.floor(Math.random()*NONO_PICS.length)) : 0);
+const lvName = g => g === ngame ? nLevelName(g) : LEVEL_NAMES[g.level];
 
 // ---------------------------------------------------------------- 화면 상태
 let screen = 'Home', sel = -1, cursor = -1, memoMode = false, pendingNew = -1, enterMs = 0, powered = true;
 const STATUS_H = 52;
-const isPlay = (s = screen) => s === 'Sudoku' || s === 'Futoshiki' || s === 'Kenken';
+const isPlay = (s = screen) => s === 'Sudoku' || s === 'Futoshiki' || s === 'Kenken' || s === 'Nonogram';
 function elapsedSec(){ const g = CG(); return g.elapsed + (isPlay() && !g.solved ? Math.floor((Date.now()-enterMs)/1000) : 0); }
 function pauseTimer(){ const g = CG(); if (isPlay() && g.active && !g.solved){ g.elapsed += Math.floor((Date.now()-enterMs)/1000); enterMs = Date.now(); } }
 
@@ -475,7 +564,7 @@ function drawHome(){
   box(HC.x,HC.y,HC.w,HC.h,false,8,2);
   const g = CG(), can = g.active && !g.solved;
   font('Ui'); text(can ? '이어 하기' : '새 퍼즐 시작', HC.x+24, HC.y+HC.h/2, 'ML');
-  if (can){ font('Small'); text(`${gTitle()} · ${LEVEL_NAMES[g.level]} · ${Math.floor(g.elapsed/60)}분`, HC.x+HC.w-24, HC.y+HC.h/2, 'MR'); }
+  if (can){ font('Small'); text(`${gTitle()} · ${lvName(g)} · ${Math.floor(g.elapsed/60)}분`, HC.x+HC.w-24, HC.y+HC.h/2, 'MR'); }
   drawFooter('화면을 누르면 메뉴');
 }
 
@@ -488,7 +577,8 @@ function buildItems(){
   if (screen === 'Menu'){ items = [['시계','clock'],['날씨','weather'],['퍼즐','puzzle'],['설정','settings']].map(([l,ic]) => ({l,s:'',en:true,ic:ICONS[ic]})); }
   else if (screen === 'PuzzleList'){
     items = [ {l:'스도쿠', s: game.active && !game.solved ? LEVEL_NAMES[game.level]+' 진행 중' : '', en:true, ic:ICONS.sudoku},
-              {l:'후토시키', s: fgame.active && !fgame.solved ? LEVEL_NAMES[fgame.level]+' 진행 중' : '', en:true, ic:ICONS.futoshiki}, {l:'켄켄', s: kgame.active && !kgame.solved ? LEVEL_NAMES[kgame.level]+' 진행 중' : '', en:true, ic:ICONS.kenken} ];
+              {l:'후토시키', s: fgame.active && !fgame.solved ? LEVEL_NAMES[fgame.level]+' 진행 중' : '', en:true, ic:ICONS.futoshiki}, {l:'켄켄', s: kgame.active && !kgame.solved ? LEVEL_NAMES[kgame.level]+' 진행 중' : '', en:true, ic:ICONS.kenken},
+              {l:'노노그램', s: ngame.active && !ngame.solved ? nLevelName(ngame)+' 진행 중' : '', en:true, ic:ICONS.nonogram} ];
   } else if (screen === 'Settings'){
     items = [{l:'시간 맞추기',s:'폰 시간 사용',en:true},{l:'화면 깨끗하게',s:'잔상 지우기',en:true},{l:'터치 확인',s:'누른 곳 표시',en:true},{l:'전원 끄기',s:'▲▼ 함께 3초도 됨',en:true}];
   }
@@ -531,14 +621,23 @@ function drawWeather(){
 // 스도쿠 첫 화면
 const SH = { contY:150, contH:92, newY:304, newH:92, newW:138, gap:13 };
 const canContinue = () => CG().active && !CG().solved;
-function shRect(i){ return i === 0 ? [LIST.x, SH.contY, LIST.w, SH.contH] : [LIST.x + (i-1)*(SH.newW+SH.gap), SH.newY, SH.newW, SH.newH]; }
+const PIC_Y = SH.newY + SH.newH + 14, PIC_H = 84;     // 노노그램만: 그림 문제 줄
+const shMax = () => curGame === 3 ? 4 : 3;
+function shRect(i){ return i === 0 ? [LIST.x, SH.contY, LIST.w, SH.contH] : i === 4 ? [LIST.x, PIC_Y, LIST.w, PIC_H] : [LIST.x + (i-1)*(SH.newW+SH.gap), SH.newY, SH.newW, SH.newH]; }
 function drawShItem(i){
   const [x,y,w,h] = shRect(i), focus = i === sel, fg = focus ? WHITE : BLACK, en = i !== 0 || canContinue();
   fillRect(x-2,y-2,w+4,h+4,WHITE);
   if (focus) box(x,y,w,h,true,8); else box(x,y,w,h,false,8,en?2:1);
   if (i === 0){
     font('Ui'); text('이어 하기', x+24, y+h/2, 'ML', fg);
-    font('Small'); text(canContinue() ? `${LEVEL_NAMES[CG().level]} · ${Math.floor(CG().elapsed/60)}분` : '진행 중인 판 없음', x+w-24, y+h/2, 'MR', fg);
+    font('Small'); text(canContinue() ? `${lvName(CG())} · ${Math.floor(CG().elapsed/60)}분` : '진행 중인 판 없음', x+w-24, y+h/2, 'MR', fg);
+  } else if (i === 4){
+    const nx = nNextPic();
+    if (pendingNew === 3){ font('Ui'); text('한 번 더 누르면 시작', x+w/2, y+h/2, 'MC', fg); }
+    else {
+      font('Ui'); text('그림 문제', x+24, y+h/2, 'ML', fg);
+      font('Small'); text(nx < 0 ? `${NONO_PICS.length}개 모두 완성` : `${nx+1}번 · ${nPicDone()}/${NONO_PICS.length} 완성`, x+w-24, y+h/2, 'MR', fg);
+    }
   } else if (pendingNew === i-1){
     font('Small'); text('한 번 더', x+w/2, y+h/2-14, 'MC', fg); text('누르면 시작', x+w/2, y+h/2+14, 'MC', fg);
   } else { font('Ui'); text(LEVEL_NAMES[i-1], x+w/2, y+h/2, 'MC', fg); }
@@ -548,8 +647,8 @@ function drawGameHome(){
   drawIcon(gIcon(), W/2-32, 68, 2, BLACK);
   drawShItem(0);
   font('Small'); text('새 게임', LIST.x+4, SH.newY-34);
-  for (let i = 1; i <= 3; i++) drawShItem(i);
-  const y = SH.newY + SH.newH + 36;
+  for (let i = 1; i <= shMax(); i++) drawShItem(i);
+  const y = (curGame === 3 ? PIC_Y + PIC_H : SH.newY + SH.newH) + 36;
   hline(LIST.x, y, LIST.w, 2);
   font('Ui'); text('기록', LIST.x+4, y+18);
   font('Small');
@@ -565,14 +664,15 @@ function shActivate(i){
   if (i === 0){ if (canContinue()){ cursor = -1; go(gPlay()); } return; }
   if (i < 0) return;
   const lv = i-1;
-  if (canContinue() && pendingNew !== lv){ pendingNew = lv; for (let k = 1; k <= 3; k++) drawShItem(k); present('part'); return; }
+  if (canContinue() && pendingNew !== lv){ pendingNew = lv; for (let k = 1; k <= shMax(); k++) drawShItem(k); present('part'); return; }
   startNew(lv);
 }
 function shMoveSel(d){
   const old = sel;
-  sel = sel < 0 ? (d > 0 ? (canContinue() ? 0 : 1) : 3) : sel + d;
-  if (sel > 3) sel = canContinue() ? 0 : 1;
-  if (sel < 0 || (sel === 0 && !canContinue())) sel = 3;
+  const mx = shMax();
+  sel = sel < 0 ? (d > 0 ? (canContinue() ? 0 : 1) : mx) : sel + d;
+  if (sel > mx) sel = canContinue() ? 0 : 1;
+  if (sel < 0 || (sel === 0 && !canContinue())) sel = mx;
   if (old >= 0) drawShItem(old); drawShItem(sel); present('part');
 }
 
@@ -829,14 +929,113 @@ function kenTap(x,y){
   if (y >= FACT_Y && y < FACT_Y+ACT_H) for (let k = 0; k < 3; k++){ const bx = PAD.x + k*(ACT_W+PAD.gap); if (x >= bx && x < bx+ACT_W){ kenAction(k); return; } }
 }
 
+
+// 노노그램 화면: 왼쪽에 줄 단서, 위에 칸 단서, 칸 34px
+const NC = 33, N_LW = 130, N_TH = 126;
+const NBX0 = (W - (N_LW + NN*NC))/2, NBY0 = 88;
+const NGX = NBX0 + N_LW, NGY = NBY0 + N_TH;            // 칸 판 왼쪽 위
+const NMODE_Y = NGY + NN*NC + 16, NMODE_W = 222, NMODE_H = 70;
+const NACT_Y = NMODE_Y + NMODE_H + 8;
+function drawNonoInfo(){
+  fillRect(0,STATUS_H,W,NBY0-STATUS_H,WHITE);
+  font('Small'); const my = (STATUS_H+NBY0)/2;
+  text(nLevelName(ngame), 18, my, 'ML');
+  text(Math.floor(elapsedSec()/60)+'분', W-18, my, 'MR');
+}
+// 단서 영역을 옅게(맞음) 또는 뒤집어(넘침) 표시
+function fadeRect(x,y,w,h){ ctx.fillStyle = WHITE; for (let py = y; py < y+h; py++) for (let px = x + (py & 1); px < x+w; px += 2) ctx.fillRect(px, py, 1, 1); }
+function drawNonoClues(){
+  fillRect(NBX0, NBY0, W - 2*NBX0, N_TH - 2, WHITE); fillRect(NBX0, NGY, N_LW - 4, NN*NC, WHITE);
+  font('Label');
+  for (let r = 0; r < NN; r++){
+    const cl = ngame.rows[r], st = nLineState(nRow(ngame.cells,r), cl), y = NGY + r*NC, cy = y + NC/2;
+    const fg = st === 2 ? WHITE : BLACK;
+    if (st === 2) fillRect(NBX0+2, y+2, N_LW-8, NC-3, BLACK);
+    const list = cl.length ? cl : [0];
+    list.slice().reverse().forEach((v,k) => text(String(v), NGX - 10 - k*24, cy+1, 'MR', fg));
+    if (st === 1) fadeRect(NBX0, y+1, N_LW-6, NC-1);
+  }
+  for (let c = 0; c < NN; c++){
+    const cl = ngame.cols[c], st = nLineState(nCol(ngame.cells,c), cl), x = NGX + c*NC, cx = x + NC/2;
+    const fg = st === 2 ? WHITE : BLACK;
+    if (st === 2) fillRect(x+2, NBY0+2, NC-3, N_TH-8, BLACK);
+    const list = cl.length ? cl : [0];
+    list.slice().reverse().forEach((v,k) => text(String(v), cx+1, NGY - 16 - k*24, 'MC', fg));
+    if (st === 1) fadeRect(x+1, NBY0, NC-1, N_TH-6);
+  }
+}
+function drawNonoCell(i){
+  const x = NGX + (i%NN)*NC, y = NGY + ((i/NN)|0)*NC, v = ngame.cells[i];
+  fillRect(x+1, y+1, NC-1, NC-1, WHITE);
+  if (v === 1) fillRect(x+3, y+3, NC-5, NC-5, BLACK);
+  else if (v === 2){ ctx.strokeStyle = BLACK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x+11,y+11); ctx.lineTo(x+NC-10,y+NC-10); ctx.moveTo(x+NC-10,y+11); ctx.lineTo(x+11,y+NC-10); ctx.stroke(); }
+}
+function drawNonoBoard(){
+  for (let i = 0; i < NCELLS; i++) drawNonoCell(i);
+  for (let k = 0; k <= NN; k++){
+    const t = (k % 5 === 0) ? 3 : 1, off = (k % 5 === 0) ? 1 : 0;
+    fillRect(NGX + k*NC - off, NGY - 1, t, NN*NC + 3, BLACK);
+    fillRect(NGX - 1, NGY + k*NC - off, NN*NC + 3, t, BLACK);
+  }
+  // 단서 쪽 안내선 (5줄마다)
+  for (let k = 5; k < NN; k += 5){ fillRect(NBX0, NGY + k*NC - 1, N_LW - 4, 1, BLACK); fillRect(NGX + k*NC - 1, NBY0, 1, N_TH - 4, BLACK); }
+  drawNonoClues();
+}
+function drawNonoPad(){
+  fillRect(0, NMODE_Y-4, W, NACT_Y + ACT_H + 4 - (NMODE_Y-4), WHITE);
+  for (let k = 0; k < 2; k++){
+    const x = PAD.x + k*(NMODE_W+PAD.gap), on = nMode === k, fg = on ? WHITE : BLACK;
+    box(x, NMODE_Y, NMODE_W, NMODE_H, on, 8, 2);
+    const ix = x + 52, iy = NMODE_Y + NMODE_H/2;
+    if (k === 0) fillRect(ix-11, iy-11, 22, 22, fg);
+    else { ctx.strokeStyle = fg; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(ix-9,iy-9); ctx.lineTo(ix+9,iy+9); ctx.moveTo(ix+9,iy-9); ctx.lineTo(ix-9,iy+9); ctx.stroke(); }
+    font('Ui'); text(k === 0 ? '칠하기' : 'X 표시', x + 132, iy, 'MC', fg);
+  }
+  font('Ui');
+  ['되돌리기', pendingNew === 9 ? '한 번 더' : '처음부터', '나가기'].forEach((s,k) => { const x = PAD.x + k*(ACT_W+PAD.gap); box(x,NACT_Y,ACT_W,ACT_H,false,8,2); text(s, x+ACT_W/2, NACT_Y+ACT_H/2, 'MC'); });
+}
+function drawNonoSolved(){
+  const y0 = NMODE_Y - 4, h = NACT_Y + ACT_H + 4 - y0;
+  fillRect(0, y0, W, h, WHITE); box(PAD.x, y0+4, W - 2*PAD.x, h - 8, false, 12, 4);
+  font('Big'); text('완성!', W/2, y0 + 44, 'MC');
+  font('Ui'); text(ngame.level === 3 ? `${NONO_PICS[ngame.pic].n} · ${Math.floor(ngame.elapsed/60)}분` : `걸린 시간 ${Math.floor(ngame.elapsed/60)}분`, W/2, y0 + 96, 'MC');
+  font('Small'); text('화면을 누르면 돌아갑니다', W/2, y0 + 136, 'MC');
+}
+function drawNono(){ clear(); drawStatus('노노그램'); drawNonoInfo(); drawNonoBoard(); if (ngame.solved) drawNonoSolved(); else drawNonoPad(); }
+function refreshNonoBody(){
+  drawNonoInfo(); drawNonoBoard(); drawNonoPad();
+  let just = false;
+  if (!ngame.solved && nCheckSolved()){ ngame.elapsed += Math.floor((Date.now()-enterMs)/1000); just = true; nRecordSolve(); drawNonoBoard(); }
+  if (ngame.solved) drawNonoSolved();
+  present(just ? 'full' : 'part');
+  nSave();
+}
+function nonoAction(k){   // 0 되돌리기, 1 처음부터(두 번), 2 나가기, 3 모드 바꾸기
+  if (k === 2){ go('GameHome'); return; }
+  if (k === 3){ nMode = 1 - nMode; pendingNew = -1; drawNonoPad(); present('part'); return; }
+  if (k === 1 && pendingNew !== 9){ pendingNew = 9; drawNonoPad(); present('part'); return; }
+  pendingNew = -1;
+  if (k === 0 ? nUndo() : nRestart()) refreshNonoBody(); else { drawNonoPad(); present('part'); }
+}
+function nonoTap(x,y){
+  if (ngame.solved){ go('GameHome'); return; }
+  if (x >= NGX && x < NGX + NN*NC && y >= NGY && y < NGY + NN*NC){
+    pendingNew = -1;
+    if (nTapCell(((y-NGY)/NC|0)*NN + ((x-NGX)/NC|0))) refreshNonoBody();
+    return;
+  }
+  if (y >= NMODE_Y && y < NMODE_Y + NMODE_H) for (let k = 0; k < 2; k++){ const bx = PAD.x + k*(NMODE_W+PAD.gap); if (x >= bx && x < bx+NMODE_W){ if (nMode !== k) nonoAction(3); return; } }
+  if (y >= NACT_Y && y < NACT_Y + ACT_H) for (let k = 0; k < 3; k++){ const bx = PAD.x + k*(ACT_W+PAD.gap); if (x >= bx && x < bx+ACT_W){ nonoAction(k); return; } }
+}
+
 // ---------------------------------------------------------------- 전환
 function drawCurrent(){
-  ({ Home:drawHome, Menu:drawList, PuzzleList:drawList, Settings:drawList, Weather:drawWeather, GameHome:drawGameHome, Sudoku:drawSudoku, Futoshiki:drawFuto, Kenken:drawKen, TouchTest:drawTouchTest })[screen]();
+  ({ Home:drawHome, Menu:drawList, PuzzleList:drawList, Settings:drawList, Weather:drawWeather, GameHome:drawGameHome, Sudoku:drawSudoku, Futoshiki:drawFuto, Kenken:drawKen, Nonogram:drawNono, TouchTest:drawTouchTest })[screen]();
 }
 function leaveSudoku(){ if (isPlay()){ pauseTimer(); gSave(); } }
 function go(s, kind='screen'){
   leaveSudoku(); screen = s; sel = -1; pendingNew = -1;
-  if (isPlay(s)){ enterMs = Date.now(); memoMode = false; store.set('sticky-last', curGame); }
+  if (isPlay(s)){ enterMs = Date.now(); memoMode = false; nMode = 0; store.set('sticky-last', curGame); }
   drawCurrent(); present(kind);
 }
 function back(){ if (screen === 'Home') return; if (screen === 'Menu') go('Home'); else if (screen === 'TouchTest') go('Settings'); else if (isPlay()) go('GameHome'); else if (screen === 'GameHome') go('PuzzleList'); else go('Menu'); }
@@ -855,7 +1054,7 @@ function activate(i){
   if (i < 0 || i >= items.length || !items[i].en) return;
   if (screen === 'Menu') go(['Home','Weather','PuzzleList','Settings'][i]);
   else if (screen === 'PuzzleList'){
-    if (i <= 2){ curGame = i; go('GameHome'); }
+    if (i <= 3){ curGame = i; go('GameHome'); }
   } else if (screen === 'Settings'){
     if (i === 0){ message('웹 미리보기는 폰 시간을 씁니다'); setTimeout(() => go('Settings'), 1400); }
     else if (i === 1){ drawCurrent(); present('full'); }
@@ -909,7 +1108,8 @@ function onTap(x,y){
   if (screen === 'Sudoku'){ sudokuTap(x,y); return; }
   if (screen === 'Futoshiki'){ futoTap(x,y); return; }
   if (screen === 'Kenken'){ kenTap(x,y); return; }
-  if (screen === 'GameHome'){ for (let i = 0; i < 4; i++){ const [bx,by,bw,bh] = shRect(i); if (x >= bx && x < bx+bw && y >= by && y < by+bh){ shActivate(i); return; } } return; }
+  if (screen === 'Nonogram'){ nonoTap(x,y); return; }
+  if (screen === 'GameHome'){ for (let i = 0; i <= shMax(); i++){ const [bx,by,bw,bh] = shRect(i); if (x >= bx && x < bx+bw && y >= by && y < by+bh){ shActivate(i); return; } } return; }
   if (['Menu','PuzzleList','Settings'].includes(screen))
     for (let i = 0; i < items.length; i++){ const iy = itemY(i); if (x >= ROWS.x && x < ROWS.x+ROWS.w && y >= iy && y < iy+itemH){ activate(i); return; } }
 }
@@ -922,6 +1122,7 @@ function onButton(btn, long){
   else if (screen === 'Sudoku'){ if (btn === 'up') sudokuAction(1); else if (btn === 'down') sudokuAction(0); else go('GameHome'); }
   else if (screen === 'Futoshiki'){ if (btn === 'up') futoAction(1); else if (btn === 'down') futoAction(0); else go('GameHome'); }
   else if (screen === 'Kenken'){ if (btn === 'up') kenAction(1); else if (btn === 'down') kenAction(0); else go('GameHome'); }
+  else if (screen === 'Nonogram'){ if (btn === 'up') nonoAction(0); else if (btn === 'down') nonoAction(3); else go('GameHome'); }
   else if (screen === 'GameHome'){ if (btn === 'up') shMoveSel(-1); else if (btn === 'down') shMoveSel(1); else shActivate(sel); }
   else if (btn === 'ok') go(screen === 'TouchTest' ? 'Settings' : 'Menu');
 }
@@ -982,7 +1183,7 @@ setInterval(() => {
   const d = new Date(), m = d.getHours()*60 + d.getMinutes();
   if (m === lastMin) return; lastMin = m;
   if (screen === 'Home') drawHomeTop();
-  else if (screen !== 'TouchTest'){ drawStatus(titleOf()); if (screen === 'Sudoku') drawSudokuInfo(); if (screen === 'Futoshiki') drawFutoInfo(); if (screen === 'Kenken') drawKenInfo(); }
+  else if (screen !== 'TouchTest'){ drawStatus(titleOf()); if (screen === 'Sudoku') drawSudokuInfo(); if (screen === 'Futoshiki') drawFutoInfo(); if (screen === 'Kenken') drawKenInfo(); if (screen === 'Nonogram') drawNonoInfo(); }
   present('part');
 }, 1000);
 document.addEventListener('visibilitychange', () => { if (document.hidden){ pauseTimer(); if (isPlay()) gSave(); } else if (isPlay()) enterMs = Date.now(); });

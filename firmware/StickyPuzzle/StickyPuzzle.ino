@@ -1,6 +1,6 @@
 // =====================================================================
 //  Sticky 퍼즐 — reTerminal Sticky용 시계 + 퍼즐 펌웨어 (시제품 0.1)
-//  화면: 홈(시계) · 메뉴 · 날씨(자리만) · 퍼즐 목록 · 스도쿠 · 후토시키 · 켄켄 · 설정 · 터치 확인
+//  화면: 홈(시계) · 메뉴 · 날씨(자리만) · 퍼즐 목록 · 스도쿠 · 후토시키 · 켄켄 · 노노그램 · 설정 · 터치 확인
 // =====================================================================
 #include "config.h"
 #include "board.h"
@@ -8,12 +8,13 @@
 #include "sudoku.h"
 #include "futoshiki.h"
 #include "kenken.h"
+#include "nonogram.h"
 #include <Preferences.h>
 #include "icons.h"
 
 using namespace gfx;
 
-enum class Screen : uint8_t { Home, Menu, Weather, PuzzleList, GameHome, Sudoku, Futoshiki, Kenken, Settings, TouchTest };
+enum class Screen : uint8_t { Home, Menu, Weather, PuzzleList, GameHome, Sudoku, Futoshiki, Kenken, Nonogram, Settings, TouchTest };
 
 static Screen screen = Screen::Home;
 static int sel = -1;                 // 버튼으로 고른 목록 항목 (-1 = 없음)
@@ -21,7 +22,7 @@ static uint32_t lastInputMs = 0;
 static int lastMinute = -1;
 
 // 퍼즐 화면 상태
-static int curGame = 0;              // 0 스도쿠, 1 후토시키, 2 켄켄
+static int curGame = 0;              // 0 스도쿠, 1 후토시키, 2 켄켄, 3 노노그램
 static int cursor = -1;              // 고른 칸
 static bool memoMode = false;
 static uint32_t playEnterMs = 0;
@@ -42,39 +43,93 @@ static const char* WEEKDAYS[] = {"일요일", "월요일", "화요일", "수요�
 static bool gIsActive(int g) {
   if (g == 0) return sudoku::game.active && !sudoku::game.solved;
   if (g == 1) return futoshiki::game.active && !futoshiki::game.solved;
-  return kenken::game.active && !kenken::game.solved;
+  if (g == 2) return kenken::game.active && !kenken::game.solved;
+  return nonogram::game.active && !nonogram::game.solved;
 }
 static bool gActive() { return gIsActive(curGame); }
 static bool gSolved() {
-  return curGame == 0 ? sudoku::game.solved : curGame == 1 ? futoshiki::game.solved : kenken::game.solved;
+  switch (curGame) {
+    case 0: return sudoku::game.solved;
+    case 1: return futoshiki::game.solved;
+    case 2: return kenken::game.solved;
+    default: return nonogram::game.solved;
+  }
 }
 static uint8_t gLevelOf(int g) {
-  return g == 0 ? sudoku::game.level : g == 1 ? futoshiki::game.level : kenken::game.level;
+  switch (g) {
+    case 0: return sudoku::game.level;
+    case 1: return futoshiki::game.level;
+    case 2: return kenken::game.level;
+    default: return nonogram::game.level;
+  }
 }
 static uint8_t gLevel() { return gLevelOf(curGame); }
-static uint32_t& gElapsed() {
-  return curGame == 0 ? sudoku::game.elapsedSec : curGame == 1 ? futoshiki::game.elapsedSec : kenken::game.elapsedSec;
+// 난이도 이름 (노노그램 그림 문제는 "그림 7")
+static void gLevelTextOf(int g, char* out, size_t n) {
+  if (g == 3) nonogram::levelText(out, n);
+  else snprintf(out, n, "%s", sudoku::levelName(gLevelOf(g)));
 }
-static GameStats& gStats() { return curGame == 0 ? sudoku::stats : curGame == 1 ? futoshiki::stats : kenken::stats; }
+static uint32_t& gElapsed() {
+  switch (curGame) {
+    case 0: return sudoku::game.elapsedSec;
+    case 1: return futoshiki::game.elapsedSec;
+    case 2: return kenken::game.elapsedSec;
+    default: return nonogram::game.elapsedSec;
+  }
+}
+static GameStats& gStats() {
+  switch (curGame) {
+    case 0: return sudoku::stats;
+    case 1: return futoshiki::stats;
+    case 2: return kenken::stats;
+    default: return nonogram::stats;
+  }
+}
 static void gSave() {
-  if (curGame == 0) sudoku::save();
-  else if (curGame == 1) futoshiki::save();
-  else kenken::save();
+  switch (curGame) {
+    case 0: sudoku::save(); break;
+    case 1: futoshiki::save(); break;
+    case 2: kenken::save(); break;
+    default: nonogram::save(); break;
+  }
 }
 static void gNew(int lv) {
-  if (curGame == 0) sudoku::newGame(lv);
-  else if (curGame == 1) futoshiki::newGame(lv);
-  else kenken::newGame(lv);
+  switch (curGame) {
+    case 0: sudoku::newGame(lv); break;
+    case 1: futoshiki::newGame(lv); break;
+    case 2: kenken::newGame(lv); break;
+    default: {
+      int pic = nonogram::nextPic();
+      if (pic < 0) pic = random(nonogram::picCount());   // 다 풀었으면 아무 그림이나
+      nonogram::newGame(lv, pic);
+      break;
+    }
+  }
 }
 static void gRecordSolve() {
-  if (curGame == 0) sudoku::recordSolve(gLevel(), gElapsed());
-  else if (curGame == 1) futoshiki::recordSolve(gLevel(), gElapsed());
-  else kenken::recordSolve(gLevel(), gElapsed());
+  switch (curGame) {
+    case 0: sudoku::recordSolve(gLevel(), gElapsed()); break;
+    case 1: futoshiki::recordSolve(gLevel(), gElapsed()); break;
+    case 2: kenken::recordSolve(gLevel(), gElapsed()); break;
+    default: nonogram::recordSolve(); break;
+  }
 }
-static const char* gTitle() { return curGame == 0 ? "스도쿠" : curGame == 1 ? "후토시키" : "켄켄"; }
-static const uint32_t* gIcon() { return curGame == 0 ? ICON_SUDOKU : curGame == 1 ? ICON_FUTOSHIKI : ICON_KENKEN; }
-static Screen gPlay() { return curGame == 0 ? Screen::Sudoku : curGame == 1 ? Screen::Futoshiki : Screen::Kenken; }
-static bool isPlay() { return screen == Screen::Sudoku || screen == Screen::Futoshiki || screen == Screen::Kenken; }
+static const char* gTitle() {
+  static const char* t[4] = {"스도쿠", "후토시키", "켄켄", "노노그램"};
+  return t[curGame & 3];
+}
+static const uint32_t* gIcon() {
+  static const uint32_t* ic[4] = {ICON_SUDOKU, ICON_FUTOSHIKI, ICON_KENKEN, ICON_NONOGRAM};
+  return ic[curGame & 3];
+}
+static Screen gPlay() {
+  static const Screen sc[4] = {Screen::Sudoku, Screen::Futoshiki, Screen::Kenken, Screen::Nonogram};
+  return sc[curGame & 3];
+}
+static bool isPlayScreen(Screen s) {
+  return s == Screen::Sudoku || s == Screen::Futoshiki || s == Screen::Kenken || s == Screen::Nonogram;
+}
+static bool isPlay() { return isPlayScreen(screen); }
 
 static void saveLastGame() {
   Preferences p;
@@ -82,7 +137,7 @@ static void saveLastGame() {
 }
 static void loadLastGame() {
   Preferences p;
-  if (p.begin("sticky", true)) { curGame = min<int>(p.getUChar("last", 0), 2); p.end(); }
+  if (p.begin("sticky", true)) { curGame = min<int>(p.getUChar("last", 0), 3); p.end(); }
 }
 
 static uint32_t playElapsedSec() {
@@ -181,8 +236,9 @@ static void drawHome() {
   text(canContinue ? "이어 하기" : "새 퍼즐 시작", HOME_CONT_X + 24, HOME_CONT_Y + HOME_CONT_H / 2, ML_DATUM);
   if (canContinue) {
     char buf[48];
-    snprintf(buf, sizeof buf, "%s · %s · %lu분", gTitle(), sudoku::levelName(gLevel()),
-             (unsigned long)(gElapsed() / 60));
+    char lv[16];
+    gLevelTextOf(curGame, lv, sizeof lv);
+    snprintf(buf, sizeof buf, "%s · %s · %lu분", gTitle(), lv, (unsigned long)(gElapsed() / 60));
     font(Small);
     text(buf, HOME_CONT_X + HOME_CONT_W - 24, HOME_CONT_Y + HOME_CONT_H / 2, MR_DATUM);
   }
@@ -216,12 +272,13 @@ static void buildItems() {
     setItem(2, "퍼즐", "", true, ICON_PUZZLE);
     setItem(3, "설정", "", true, ICON_SETTINGS);
   } else if (screen == Screen::PuzzleList) {
-    itemCount = 3;
-    static const char* names[3] = {"스도쿠", "후토시키", "켄켄"};
-    static const uint32_t* icons[3] = {ICON_SUDOKU, ICON_FUTOSHIKI, ICON_KENKEN};
-    for (int g = 0; g < 3; g++) {
-      char sub[40] = "";
-      if (gIsActive(g)) snprintf(sub, sizeof sub, "%s 진행 중", sudoku::levelName(gLevelOf(g)));
+    itemCount = 4;
+    static const char* names[4] = {"스도쿠", "후토시키", "켄켄", "노노그램"};
+    static const uint32_t* icons[4] = {ICON_SUDOKU, ICON_FUTOSHIKI, ICON_KENKEN, ICON_NONOGRAM};
+    for (int g = 0; g < 4; g++) {
+      char sub[40] = "", lv[16];
+      gLevelTextOf(g, lv, sizeof lv);
+      if (gIsActive(g)) snprintf(sub, sizeof sub, "%s 진행 중", lv);
       setItem(g, names[g], sub, true, icons[g]);
     }
   } else if (screen == Screen::Settings) {
@@ -281,7 +338,8 @@ static const char* screenTitle() {
     case Screen::GameHome:
     case Screen::Sudoku:
     case Screen::Futoshiki:
-    case Screen::Kenken: return gTitle();
+    case Screen::Kenken:
+    case Screen::Nonogram: return gTitle();
     case Screen::Settings: return "설정";
     case Screen::TouchTest: return "터치 확인";
     default: return "";
@@ -330,10 +388,14 @@ static void drawWeather() {
 constexpr int SH_CONT_Y = 150, SH_CONT_H = 92;
 constexpr int SH_NEW_Y = 304, SH_NEW_H = 92, SH_NEW_W = 138, SH_NEW_GAP = 13;
 
+constexpr int SH_PIC_Y = SH_NEW_Y + SH_NEW_H + 14, SH_PIC_H = 84;   // 노노그램만: 그림 문제 줄
+
 static bool canContinue() { return gActive(); }
+static int shMax() { return curGame == 3 ? 4 : 3; }
 
 static void shRect(int i, int& x, int& y, int& w, int& h) {
   if (i == 0) { x = LIST_X; y = SH_CONT_Y; w = LIST_W; h = SH_CONT_H; return; }
+  if (i == 4) { x = LIST_X; y = SH_PIC_Y; w = LIST_W; h = SH_PIC_H; return; }
   x = LIST_X + (i - 1) * (SH_NEW_W + SH_NEW_GAP);
   y = SH_NEW_Y; w = SH_NEW_W; h = SH_NEW_H;
 }
@@ -350,11 +412,27 @@ static void drawShItem(int i) {
     font(Ui);
     text("이어 하기", x + 24, y + h / 2, ML_DATUM, fg);
     char sub[40];
+    char lv[16];
+    gLevelTextOf(curGame, lv, sizeof lv);
     if (canContinue())
-      snprintf(sub, sizeof sub, "%s · %lu분", sudoku::levelName(gLevel()), (unsigned long)(gElapsed() / 60));
+      snprintf(sub, sizeof sub, "%s · %lu분", lv, (unsigned long)(gElapsed() / 60));
     else snprintf(sub, sizeof sub, "진행 중인 판 없음");
     font(Small);
     text(sub, x + w - 24, y + h / 2, MR_DATUM, fg);
+  } else if (i == 4) {
+    if (pendingNewLevel == nonogram::PICTURE) {
+      font(Ui);
+      text("한 번 더 누르면 시작", x + w / 2, y + h / 2, MC_DATUM, fg);
+    } else {
+      font(Ui);
+      text("그림 문제", x + 24, y + h / 2, ML_DATUM, fg);
+      char sub[40];
+      int nx = nonogram::nextPic(), total = nonogram::picCount();
+      if (nx < 0) snprintf(sub, sizeof sub, "%d개 모두 완성", total);
+      else snprintf(sub, sizeof sub, "%d번 · %d/%d 완성", nx + 1, nonogram::picsDoneCount(), total);
+      font(Small);
+      text(sub, x + w - 24, y + h / 2, MR_DATUM, fg);
+    }
   } else {
     int lv = i - 1;
     font(Ui);
@@ -375,9 +453,9 @@ static void drawGameHome() {
   drawShItem(0);
   font(Small);
   text("새 게임", LIST_X + 4, SH_NEW_Y - 34);
-  for (int i = 1; i <= 3; i++) drawShItem(i);
+  for (int i = 1; i <= shMax(); i++) drawShItem(i);
 
-  int y = SH_NEW_Y + SH_NEW_H + 36;
+  int y = (curGame == 3 ? SH_PIC_Y + SH_PIC_H : SH_NEW_Y + SH_NEW_H) + 36;
   hline(LIST_X, y, LIST_W, 2);
   font(Ui);
   text("기록", LIST_X + 4, y + 18);
@@ -405,8 +483,8 @@ static void shActivate(int i) {
   int lv = i - 1;
   if (canContinue() && pendingNewLevel != lv) {   // 진행 중인 판을 지우기 전에 한 번 더 확인
     pendingNewLevel = lv;
-    for (int k = 1; k <= 3; k++) drawShItem(k);
-    showPart(0, SH_NEW_Y, W, SH_NEW_H);
+    for (int k = 1; k <= shMax(); k++) drawShItem(k);
+    showPart(0, SH_NEW_Y, W, (shMax() == 4 ? SH_PIC_Y + SH_PIC_H : SH_NEW_Y + SH_NEW_H) - SH_NEW_Y);
     return;
   }
   startNewGame(lv);
@@ -414,12 +492,13 @@ static void shActivate(int i) {
 
 static void shMoveSel(int d) {
   int old = sel;
-  sel = sel < 0 ? (d > 0 ? (canContinue() ? 0 : 1) : 3) : sel + d;
-  if (sel > 3) sel = canContinue() ? 0 : 1;
-  if (sel < 0 || (sel == 0 && !canContinue())) sel = 3;
+  int mx = shMax();
+  sel = sel < 0 ? (d > 0 ? (canContinue() ? 0 : 1) : mx) : sel + d;
+  if (sel > mx) sel = canContinue() ? 0 : 1;
+  if (sel < 0 || (sel == 0 && !canContinue())) sel = mx;
   if (old >= 0) drawShItem(old);
   drawShItem(sel);
-  showPart(0, SH_CONT_Y, W, SH_NEW_Y + SH_NEW_H - SH_CONT_Y);
+  showPart(0, SH_CONT_Y, W, (mx == 4 ? SH_PIC_Y + SH_PIC_H : SH_NEW_Y + SH_NEW_H) - SH_CONT_Y);
 }
 
 // =====================================================================
@@ -778,6 +857,147 @@ static void drawKen() {
 }
 
 // =====================================================================
+// 노노그램 화면 (10x10, 왼쪽에 줄 단서, 위에 칸 단서)
+// =====================================================================
+constexpr int NN = nonogram::N;
+constexpr int NC = 33, N_LW = 130, N_TH = 126;
+constexpr int NBX0 = (W - (N_LW + NN * NC)) / 2, NBY0 = 88;
+constexpr int NGX = NBX0 + N_LW, NGY = NBY0 + N_TH;           // 칸 판 왼쪽 위
+constexpr int NMODE_Y = NGY + NN * NC + 16, NMODE_W = 222, NMODE_H = 70;
+constexpr int NACT_Y = NMODE_Y + NMODE_H + 8;
+static uint8_t nMode = 0;          // 0 칠하기, 1 X 표시
+static bool nRestartPending = false;
+
+static void drawNonoInfo() {
+  display.fillRect(0, STATUS_H, W, NBY0 - STATUS_H, WHITE);
+  font(Small);
+  char lv[16], buf[16];
+  nonogram::levelText(lv, sizeof lv);
+  text(lv, 18, (STATUS_H + NBY0) / 2, ML_DATUM);
+  snprintf(buf, sizeof buf, "%lu분", (unsigned long)(playElapsedSec() / 60));
+  text(buf, W - 18, (STATUS_H + NBY0) / 2, MR_DATUM);
+}
+
+// 단서를 옅게 (바둑판 모양으로 흰 점을 찍음)
+static void fadeRect(int x, int y, int w, int h) {
+  for (int py = y; py < y + h; py++)
+    for (int px = x + (py & 1); px < x + w; px += 2) display.drawPixel(px, py, WHITE);
+}
+
+static void drawNonoClues() {
+  const auto& g = nonogram::game;
+  display.fillRect(NBX0, NBY0, W - 2 * NBX0, N_TH - 2, WHITE);
+  display.fillRect(NBX0, NGY, N_LW - 4, NN * NC, WHITE);
+  font(Label);
+  char s[4];
+  for (int r = 0; r < NN; r++) {
+    uint8_t st = nonogram::rowState(r);
+    int y = NGY + r * NC, cy = y + NC / 2;
+    uint16_t fg = st == 2 ? WHITE : BLACK;
+    if (st == 2) display.fillRect(NBX0 + 2, y + 2, N_LW - 8, NC - 3, BLACK);
+    int n = g.rowN[r];
+    if (n == 0) text("0", NGX - 10, cy + 1, MR_DATUM, fg);
+    for (int k = 0; k < n; k++) {
+      snprintf(s, sizeof s, "%u", g.rowClue[r][n - 1 - k]);
+      text(s, NGX - 10 - k * 24, cy + 1, MR_DATUM, fg);
+    }
+    if (st == 1) fadeRect(NBX0, y + 1, N_LW - 6, NC - 1);
+  }
+  for (int c = 0; c < NN; c++) {
+    uint8_t st = nonogram::colState(c);
+    int x = NGX + c * NC, cx = x + NC / 2;
+    uint16_t fg = st == 2 ? WHITE : BLACK;
+    if (st == 2) display.fillRect(x + 2, NBY0 + 2, NC - 3, N_TH - 8, BLACK);
+    int n = g.colN[c];
+    if (n == 0) text("0", cx + 1, NGY - 16, MC_DATUM, fg);
+    for (int k = 0; k < n; k++) {
+      snprintf(s, sizeof s, "%u", g.colClue[c][n - 1 - k]);
+      text(s, cx + 1, NGY - 16 - k * 24, MC_DATUM, fg);
+    }
+    if (st == 1) fadeRect(x + 1, NBY0, NC - 1, N_TH - 6);
+  }
+}
+
+static void drawNonoCell(int i) {
+  int x = NGX + (i % NN) * NC, y = NGY + (i / NN) * NC;
+  uint8_t v = nonogram::game.cells[i];
+  display.fillRect(x + 1, y + 1, NC - 1, NC - 1, WHITE);
+  if (v == 1) display.fillRect(x + 3, y + 3, NC - 5, NC - 5, BLACK);
+  else if (v == 2)
+    for (int t = 0; t < 2; t++) {
+      display.drawLine(x + 11 + t, y + 11, x + NC - 10 + t, y + NC - 10, BLACK);
+      display.drawLine(x + NC - 10 + t, y + 11, x + 11 + t, y + NC - 10, BLACK);
+    }
+}
+
+static void drawNonoBoard() {
+  for (int i = 0; i < nonogram::CELLS; i++) drawNonoCell(i);
+  for (int k = 0; k <= NN; k++) {
+    int t = (k % 5 == 0) ? 3 : 1, off = (k % 5 == 0) ? 1 : 0;
+    display.fillRect(NGX + k * NC - off, NGY - 1, t, NN * NC + 3, BLACK);
+    display.fillRect(NGX - 1, NGY + k * NC - off, NN * NC + 3, t, BLACK);
+  }
+  drawNonoClues();
+  for (int k = 5; k < NN; k += 5) {   // 단서 쪽 안내선 (5줄마다)
+    display.fillRect(NBX0, NGY + k * NC - 1, N_LW - 4, 1, BLACK);
+    display.fillRect(NGX + k * NC - 1, NBY0, 1, N_TH - 4, BLACK);
+  }
+}
+
+static void drawNonoPad() {
+  display.fillRect(0, NMODE_Y - 4, W, NACT_Y + ACT_H + 4 - (NMODE_Y - 4), WHITE);
+  for (int k = 0; k < 2; k++) {
+    int x = PAD_X + k * (NMODE_W + PAD_GAP);
+    bool on = nMode == k;
+    uint16_t fg = on ? WHITE : BLACK;
+    box(x, NMODE_Y, NMODE_W, NMODE_H, on, 8, 2);
+    int ix = x + 52, iy = NMODE_Y + NMODE_H / 2;
+    if (k == 0) display.fillRect(ix - 11, iy - 11, 22, 22, fg);
+    else
+      for (int t = -1; t <= 1; t++) {
+        display.drawLine(ix - 9 + t, iy - 9, ix + 9 + t, iy + 9, fg);
+        display.drawLine(ix + 9 + t, iy - 9, ix - 9 + t, iy + 9, fg);
+      }
+    font(Ui);
+    text(k == 0 ? "칠하기" : "X 표시", x + 132, iy, MC_DATUM, fg);
+  }
+  const char* acts[3] = {"되돌리기", nRestartPending ? "한 번 더" : "처음부터", "나가기"};
+  font(Ui);
+  for (int k = 0; k < 3; k++) {
+    int x = PAD_X + k * (ACT_W + PAD_GAP);
+    box(x, NACT_Y, ACT_W, ACT_H, false, 8, 2);
+    text(acts[k], x + ACT_W / 2, NACT_Y + ACT_H / 2, MC_DATUM);
+  }
+}
+
+// 다 풀면 그림이 보이도록 아래 버튼 자리에 완성 표시
+static void drawNonoSolved() {
+  int y0 = NMODE_Y - 4, h = NACT_Y + ACT_H + 4 - y0;
+  display.fillRect(0, y0, W, h, WHITE);
+  box(PAD_X, y0 + 4, W - 2 * PAD_X, h - 8, false, 12, 4);
+  font(Big);
+  text("완성!", W / 2, y0 + 44, MC_DATUM);
+  char buf[48];
+  const auto& g = nonogram::game;
+  if (g.level == nonogram::PICTURE)
+    snprintf(buf, sizeof buf, "%s · %lu분", nonogram::picName(g.pic), (unsigned long)(g.elapsedSec / 60));
+  else snprintf(buf, sizeof buf, "걸린 시간 %lu분", (unsigned long)(g.elapsedSec / 60));
+  font(Ui);
+  text(buf, W / 2, y0 + 96, MC_DATUM);
+  font(Small);
+  text("화면을 누르면 돌아갑니다", W / 2, y0 + 136, MC_DATUM);
+}
+
+static void drawNono() {
+  clear();
+  drawStatus("노노그램");
+  drawNonoInfo();
+  drawNonoBoard();
+  if (nonogram::game.solved) drawNonoSolved();
+  else drawNonoPad();
+}
+
+// =====================================================================
 // 터치 확인 화면
 // =====================================================================
 static void drawTouchTest() {
@@ -820,6 +1040,7 @@ static void drawCurrent() {
     case Screen::Sudoku: drawSudoku(); break;
     case Screen::Futoshiki: drawFuto(); break;
     case Screen::Kenken: drawKen(); break;
+    case Screen::Nonogram: drawNono(); break;
     case Screen::TouchTest: drawTouchTest(); break;
   }
 }
@@ -836,7 +1057,7 @@ static void go(Screen s, bool clean) {
   screen = s;
   sel = -1;
   pendingNewLevel = -1;
-  if (s == Screen::Sudoku || s == Screen::Futoshiki || s == Screen::Kenken) { playEnterMs = millis(); memoMode = false; saveLastGame(); }
+  if (isPlayScreen(s)) { playEnterMs = millis(); memoMode = false; nMode = 0; nRestartPending = false; saveLastGame(); }
   drawCurrent();
   if (clean) showFull(); else showScreen();
 }
@@ -860,7 +1081,8 @@ static void back() {
     case Screen::TouchTest: go(Screen::Settings); break;
     case Screen::Sudoku:
     case Screen::Futoshiki:
-    case Screen::Kenken: go(Screen::GameHome); break;
+    case Screen::Kenken:
+    case Screen::Nonogram: go(Screen::GameHome); break;
     case Screen::GameHome: go(Screen::PuzzleList); break;
     default: go(Screen::Menu); break;
   }
@@ -904,7 +1126,7 @@ static void activate(int i) {
     else if (i == 2) go(Screen::PuzzleList);
     else go(Screen::Settings);
   } else if (screen == Screen::PuzzleList) {
-    if (i <= 2) { curGame = i; go(Screen::GameHome); }
+    if (i <= 3) { curGame = i; go(Screen::GameHome); }
   } else if (screen == Screen::Settings) {
     if (i == 0) doTimeSync();
     else if (i == 1) { drawCurrent(); showFull(); }
@@ -1112,6 +1334,67 @@ static void kenTap(int x, int y) {
 }
 
 // =====================================================================
+// 노노그램 입력
+// =====================================================================
+static void refreshNonoBody() {
+  drawNonoInfo();
+  drawNonoBoard();
+  drawNonoPad();
+  bool justSolved = false;
+  if (!nonogram::game.solved && nonogram::checkSolved()) {
+    nonogram::game.elapsedSec += (millis() - playEnterMs) / 1000;
+    justSolved = true;
+    nonogram::save();
+    gRecordSolve();
+    drawNonoBoard();   // X 표시를 지운 그림
+  }
+  if (nonogram::game.solved) drawNonoSolved();
+  if (justSolved) showFull();
+  else showPart(0, STATUS_H, W, NACT_Y + ACT_H + 4 - STATUS_H);
+  if (++movesSinceSave >= 10) { pauseTimer(); nonogram::save(); movesSinceSave = 0; }
+}
+
+static void nonoAction(int k) {  // 0 되돌리기, 1 처음부터(두 번), 2 나가기, 3 칠하기 ↔ X 표시
+  if (k == 2) { go(Screen::GameHome); return; }
+  if (k == 3) {
+    nMode = 1 - nMode;
+    nRestartPending = false;
+    drawNonoPad();
+    showPart(0, NMODE_Y - 4, W, NACT_Y + ACT_H + 8 - NMODE_Y);
+    return;
+  }
+  if (k == 1 && !nRestartPending) {
+    nRestartPending = true;
+    drawNonoPad();
+    showPart(0, NMODE_Y - 4, W, NACT_Y + ACT_H + 8 - NMODE_Y);
+    return;
+  }
+  nRestartPending = false;
+  bool changed = (k == 0) ? nonogram::undo() : nonogram::restart();
+  if (changed) refreshNonoBody();
+  else { drawNonoPad(); showPart(0, NMODE_Y - 4, W, NACT_Y + ACT_H + 8 - NMODE_Y); }
+}
+
+static void nonoTap(int x, int y) {
+  if (nonogram::game.solved) { go(Screen::GameHome); return; }
+  if (x >= NGX && x < NGX + NN * NC && y >= NGY && y < NGY + NN * NC) {
+    nRestartPending = false;
+    if (nonogram::tapCell(((y - NGY) / NC) * NN + (x - NGX) / NC, nMode)) refreshNonoBody();
+    return;
+  }
+  if (y >= NMODE_Y && y < NMODE_Y + NMODE_H)
+    for (int k = 0; k < 2; k++) {
+      int bx = PAD_X + k * (NMODE_W + PAD_GAP);
+      if (x >= bx && x < bx + NMODE_W) { if (nMode != k) nonoAction(3); return; }
+    }
+  if (y >= NACT_Y && y < NACT_Y + ACT_H)
+    for (int k = 0; k < 3; k++) {
+      int bx = PAD_X + k * (ACT_W + PAD_GAP);
+      if (x >= bx && x < bx + ACT_W) { nonoAction(k); return; }
+    }
+}
+
+// =====================================================================
 // 입력 처리
 // =====================================================================
 static void onTap(int x, int y) {
@@ -1134,8 +1417,9 @@ static void onTap(int x, int y) {
   if (screen == Screen::Sudoku) { sudokuTap(x, y); return; }
   if (screen == Screen::Futoshiki) { futoTap(x, y); return; }
   if (screen == Screen::Kenken) { kenTap(x, y); return; }
+  if (screen == Screen::Nonogram) { nonoTap(x, y); return; }
   if (screen == Screen::GameHome) {
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i <= shMax(); i++) {
       int bx, by, bw, bh;
       shRect(i, bx, by, bw, bh);
       if (x >= bx && x < bx + bw && y >= by && y < by + bh) { shActivate(i); return; }
@@ -1186,6 +1470,11 @@ static void onButton(const board::ButtonEvent& e) {
       else if (e.btn == Btn::Down) kenAction(0);
       else if (e.btn == Btn::Ok) go(Screen::GameHome);
       break;
+    case Screen::Nonogram:
+      if (e.btn == Btn::Up) nonoAction(0);            // 되돌리기
+      else if (e.btn == Btn::Down) nonoAction(3);     // 칠하기 ↔ X 표시
+      else if (e.btn == Btn::Ok) go(Screen::GameHome);
+      break;
     case Screen::GameHome:
       if (e.btn == Btn::Up) shMoveSel(-1);
       else if (e.btn == Btn::Down) shMoveSel(1);
@@ -1220,6 +1509,9 @@ static void clockTick(bool force = false) {
     } else if (screen == Screen::Kenken) {
       drawKenInfo();
       showPart(0, 0, W, KBY - 2);
+    } else if (screen == Screen::Nonogram) {
+      drawNonoInfo();
+      showPart(0, 0, W, NBY0);
     } else {
       showPart(0, 0, W, STATUS_H);
     }
@@ -1241,6 +1533,8 @@ void setup() {
   futoshiki::loadStats();
   kenken::load();
   kenken::loadStats();
+  nonogram::load();
+  nonogram::loadStats();
   loadLastGame();
 
   struct tm t;
