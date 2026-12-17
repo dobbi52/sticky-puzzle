@@ -101,24 +101,34 @@ static void pauseTimer() {
 // =====================================================================
 // 위쪽 상태 줄 (시간 · 제목 · 배터리)
 // =====================================================================
-constexpr int STATUS_H = 46;
+constexpr int STATUS_H = 52;
 
+// 위쪽 검은 띠: [뒤로] 제목 ······ 시각 배터리 (띠를 누르면 뒤로)
 static void drawStatus(const char* title) {
-  display.fillRect(0, 0, W, STATUS_H, WHITE);
+  display.fillRect(0, 0, W, STATUS_H, BLACK);
+  const int my = STATUS_H / 2;
+  display.drawRoundRect(11, 11, 70, STATUS_H - 22, 15, WHITE);
+  display.drawRoundRect(12, 12, 68, STATUS_H - 24, 14, WHITE);
+  font(Small);
+  text("뒤로", 46, my, MC_DATUM, WHITE);
+  font(Head);
+  text(title, 96, my, ML_DATUM, WHITE);
+  battery(W - 46, my - 8, board::batteryPercent(), board::externalPower(), WHITE);
   struct tm t;
   char buf[16];
   if (nowTime(t)) snprintf(buf, sizeof buf, "%02d:%02d", t.tm_hour, t.tm_min);
   else snprintf(buf, sizeof buf, "--:--");
   font(Small);
-  text(buf, 16, STATUS_H / 2, ML_DATUM);
-  text(title, W / 2, STATUS_H / 2, MC_DATUM);
-  int pct = board::batteryPercent();
-  battery(W - 48, STATUS_H / 2 - 8, pct, board::externalPower());
-  if (pct >= 0) {
-    snprintf(buf, sizeof buf, "%d%%", pct);
-    text(buf, W - 56, STATUS_H / 2, MR_DATUM);
-  }
-  hline(0, STATUS_H - 2, W, 2);
+  text(buf, W - 56, my, MR_DATUM, WHITE);
+}
+
+// 아래 안내 줄
+constexpr int FOOT_Y = 748;
+static void drawFooter(const char* hint) {
+  display.fillRect(0, FOOT_Y, W, H - FOOT_Y, WHITE);
+  hline(0, FOOT_Y, W, 2);
+  font(Small);
+  text(hint, W / 2, (FOOT_Y + H) / 2 + 1, MC_DATUM);
 }
 
 // =====================================================================
@@ -131,27 +141,25 @@ static void drawHomeTop() {
   struct tm t;
   bool ok = nowTime(t);
   char buf[40];
-  font(Ui);
-  if (ok) {
-    snprintf(buf, sizeof buf, "%d월 %d일 %s", t.tm_mon + 1, t.tm_mday, WEEKDAYS[t.tm_wday % 7]);
-    text(buf, 20, 22);
-  } else {
-    text("시간을 맞춰 주세요", 20, 22);
-  }
+  display.fillRect(0, 0, W, STATUS_H, BLACK);
+  font(Head);
+  if (ok) snprintf(buf, sizeof buf, "%d월 %d일 %s", t.tm_mon + 1, t.tm_mday, WEEKDAYS[t.tm_wday % 7]);
+  else snprintf(buf, sizeof buf, "시간을 맞춰 주세요");
+  text(buf, 18, STATUS_H / 2, ML_DATUM, WHITE);
   int pct = board::batteryPercent();
-  battery(W - 48, 30, pct, board::externalPower());
+  battery(W - 46, STATUS_H / 2 - 8, pct, board::externalPower(), WHITE);
   if (pct >= 0) {
     font(Small);
     snprintf(buf, sizeof buf, "%d%%", pct);
-    text(buf, W - 56, 38, MR_DATUM);
+    text(buf, W - 56, STATUS_H / 2, MR_DATUM, WHITE);
   }
   font(Clock);
   if (ok) snprintf(buf, sizeof buf, "%02d:%02d", t.tm_hour, t.tm_min);
   else snprintf(buf, sizeof buf, "--:--");
-  text(buf, W / 2, 172, MC_DATUM);
+  text(buf, W / 2, 178, MC_DATUM);
   if (ok) {
     font(Ui);
-    text(t.tm_hour < 12 ? "오전" : "오후", W / 2, 262, TC_DATUM);
+    text(t.tm_hour < 12 ? "오전" : "오후", W / 2, 266, TC_DATUM);
   }
 }
 
@@ -179,8 +187,7 @@ static void drawHome() {
     text(buf, HOME_CONT_X + HOME_CONT_W - 24, HOME_CONT_Y + HOME_CONT_H / 2, MR_DATUM);
   }
 
-  font(Small);
-  text("화면을 누르면 메뉴", W / 2, 752, TC_DATUM);
+  drawFooter("화면을 누르면 메뉴");
 }
 
 // =====================================================================
@@ -189,8 +196,9 @@ static void drawHome() {
 struct Item { const char* label; char sub[40]; bool enabled; const uint32_t* icon; };
 static Item items[8];
 static int itemCount = 0;
-static int itemH = 92, itemGap = 14;
-constexpr int LIST_X = 20, LIST_Y = 70, LIST_W = W - 40;
+constexpr int LIST_X = 20, LIST_W = W - 40;   // 게임 첫 화면 상자 자리
+// 목록: 테두리 안에 얇은 줄로 나눈 줄 (한 화면 8줄)
+constexpr int ROWS_X = 12, ROWS_Y = STATUS_H + 14, ROWS_W = W - 24, itemH = 80;
 
 static void setItem(int i, const char* label, const char* sub, bool enabled = true,
                     const uint32_t* icon = nullptr) {
@@ -202,13 +210,13 @@ static void setItem(int i, const char* label, const char* sub, bool enabled = tr
 
 static void buildItems() {
   if (screen == Screen::Menu) {
-    itemCount = 4; itemH = 92; itemGap = 14;
+    itemCount = 4;
     setItem(0, "시계", "", true, ICON_CLOCK);
     setItem(1, "날씨", "", true, ICON_WEATHER);
     setItem(2, "퍼즐", "", true, ICON_PUZZLE);
     setItem(3, "설정", "", true, ICON_SETTINGS);
   } else if (screen == Screen::PuzzleList) {
-    itemCount = 3; itemH = 92; itemGap = 14;
+    itemCount = 3;
     static const char* names[3] = {"스도쿠", "후토시키", "켄켄"};
     static const uint32_t* icons[3] = {ICON_SUDOKU, ICON_FUTOSHIKI, ICON_KENKEN};
     for (int g = 0; g < 3; g++) {
@@ -217,7 +225,7 @@ static void buildItems() {
       setItem(g, names[g], sub, true, icons[g]);
     }
   } else if (screen == Screen::Settings) {
-    itemCount = 4; itemH = 92; itemGap = 14;
+    itemCount = 4;
     setItem(0, "시간 맞추기", WIFI_SSID[0] ? "Wi-Fi" : "Wi-Fi 설정 필요", WIFI_SSID[0] != 0);
     setItem(1, "화면 깨끗하게", "잔상 지우기");
     setItem(2, "터치 확인", "누른 곳 표시");
@@ -225,7 +233,7 @@ static void buildItems() {
   }
 }
 
-static int itemY(int i) { return LIST_Y + i * (itemH + itemGap); }
+static int itemY(int i) { return ROWS_Y + i * itemH; }
 
 // 32x32 아이콘을 scale배로 그림
 static void drawIcon(const uint32_t* ic, int x, int y, int scale, uint16_t color) {
@@ -236,22 +244,33 @@ static void drawIcon(const uint32_t* ic, int x, int y, int scale, uint16_t color
 
 static void drawItem(int i) {
   int y = itemY(i);
-  display.fillRect(LIST_X, y, LIST_W, itemH, WHITE);
   bool focus = (i == sel);
   uint16_t fg = focus ? WHITE : BLACK;
-  if (focus) box(LIST_X, y, LIST_W, itemH, true, 8);
-  else box(LIST_X, y, LIST_W, itemH, false, 8, items[i].enabled ? 2 : 1);
-  int tx = LIST_X + 24;
+  display.fillRect(ROWS_X, y, ROWS_W, itemH, focus ? BLACK : WHITE);
+  font(Head);
+  text(items[i].label, ROWS_X + 20, y + itemH / 2, ML_DATUM, fg);
+  if (!items[i].enabled && !focus)   // 쓸 수 없는 항목은 글자를 성기게
+    for (int px = ROWS_X + 20; px < ROWS_X + 20 + textWidth(items[i].label); px += 2)
+      display.drawPixel(px, y + itemH / 2, WHITE);
+  int rx = ROWS_X + ROWS_W - 16;
   if (items[i].icon) {
-    drawIcon(items[i].icon, LIST_X + 16, y + (itemH - 64) / 2, 2, fg);
-    tx = LIST_X + 96;
+    drawIcon(items[i].icon, rx - 32, y + (itemH - 32) / 2, 1, fg);
+    rx -= 48;
   }
-  font(Ui);
-  text(items[i].label, tx, y + itemH / 2, ML_DATUM, fg);
   if (items[i].sub[0]) {
     font(Small);
-    text(items[i].sub, LIST_X + LIST_W - 24, y + itemH / 2, MR_DATUM, fg);
+    text(items[i].sub, rx, y + itemH / 2, MR_DATUM, fg);
   }
+}
+
+// 목록 테두리와 줄 사이 선
+static void drawRowsFrame() {
+  int h = itemCount * itemH;
+  display.fillRect(ROWS_X, ROWS_Y - 3, ROWS_W, 3, BLACK);
+  display.fillRect(ROWS_X, ROWS_Y + h, ROWS_W, 3, BLACK);
+  display.fillRect(ROWS_X - 3, ROWS_Y - 3, 3, h + 6, BLACK);
+  display.fillRect(ROWS_X + ROWS_W, ROWS_Y - 3, 3, h + 6, BLACK);
+  for (int i = 1; i < itemCount; i++) display.fillRect(ROWS_X, ROWS_Y + i * itemH - 1, ROWS_W, 2, BLACK);
 }
 
 static const char* screenTitle() {
@@ -270,7 +289,7 @@ static const char* screenTitle() {
 }
 
 static void drawSettingsInfo() {
-  int y = itemY(itemCount) + 10;
+  int y = itemY(itemCount) + 24;
   display.fillRect(0, y, W, 700 - y, WHITE);
   char buf[64];
   font(Small);
@@ -290,9 +309,9 @@ static void drawList() {
   drawStatus(screenTitle());
   buildItems();
   for (int i = 0; i < itemCount; i++) drawItem(i);
+  drawRowsFrame();
   if (screen == Screen::Settings) drawSettingsInfo();
-  font(Small);
-  text("▲▼ 이동 · 가운데 선택 · 길게 뒤로", W / 2, 752, TC_DATUM);
+  drawFooter("▲▼ 이동 · ● 고르기");
 }
 
 static void drawWeather() {
@@ -302,7 +321,7 @@ static void drawWeather() {
   text("날씨는 다음 단계에서 붙입니다", W / 2, 340, MC_DATUM);
   font(Small);
   text("Open-Meteo · 진주 · 시간대별과 주간 2쪽", W / 2, 392, MC_DATUM);
-  text("길게 누르거나 위쪽 줄을 누르면 메뉴", W / 2, 752, TC_DATUM);
+  drawFooter("뒤로를 누르면 메뉴");
 }
 
 // =====================================================================
@@ -373,7 +392,7 @@ static void drawGameHome() {
     else snprintf(buf, sizeof buf, "아직 없음");
     text(buf, LIST_X + LIST_W - 4, ly, MR_DATUM);
   }
-  text("▲▼ 이동 · 가운데 선택 · 길게 뒤로", W / 2, 752, TC_DATUM);
+  drawFooter("▲▼ 이동 · ● 고르기");
 }
 
 static void shActivate(int i) {
@@ -901,10 +920,11 @@ static void moveSel(int d) {
   else sel = (sel + d + itemCount) % itemCount;
   if (old >= 0) drawItem(old);
   drawItem(sel);
+  drawRowsFrame();
   int a = min(old < 0 ? sel : old, sel), b = max(old < 0 ? sel : old, sel);
   int y0 = itemY(a);
   int y1 = itemY(b) + itemH;
-  showPart(LIST_X, y0, LIST_W, y1 - y0);
+  showPart(ROWS_X - 3, y0 - 3, ROWS_W + 6, y1 - y0 + 6);
 }
 
 // =====================================================================
@@ -1125,7 +1145,7 @@ static void onTap(int x, int y) {
   if (screen == Screen::Menu || screen == Screen::PuzzleList || screen == Screen::Settings) {
     for (int i = 0; i < itemCount; i++) {
       int iy = itemY(i);
-      if (x >= LIST_X && x < LIST_X + LIST_W && y >= iy && y < iy + itemH) {
+      if (x >= ROWS_X && x < ROWS_X + ROWS_W && y >= iy && y < iy + itemH) {
         activate(i);
         return;
       }

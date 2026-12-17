@@ -12,7 +12,7 @@ constexpr int H = 800;
 constexpr uint16_t BLACK = TFT_BLACK;
 constexpr uint16_t WHITE = TFT_WHITE;
 
-enum Font : uint8_t { Small, Ui, Big, Clock, Cell, CellBold, Note, Label };
+enum Font : uint8_t { Small, Ui, Big, Clock, Cell, CellBold, Note, Label, Head };
 
 bool begin();
 void font(Font f);
@@ -24,7 +24,7 @@ void clear();
 void box(int x, int y, int w, int h, bool filled, int radius = 6, int thick = 2);
 void hline(int x, int y, int w, int thick = 1);
 void dither(int x, int y, int w, int h);   // 회색 대신 바둑판 무늬
-void battery(int x, int y, int percent, bool charging);
+void battery(int x, int y, int percent, bool charging, uint16_t fg = BLACK);
 
 // 갱신: 화면 전체를 바꿀 때와 일부만 바꿀 때
 void showFull();                            // 깜빡이며 깨끗하게

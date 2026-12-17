@@ -50,7 +50,7 @@ const store = {
 };
 
 // ---------------------------------------------------------------- 글꼴과 그리기
-const FONTS = { Small:'24px G11', Ui:'30px G14', Big:'48px G11B', Clock:'144px G11B', Cell:'36px G11', CellBold:'36px G11B', Note:'16px G7', Label:'22px G11B' };
+const FONTS = { Small:'24px G11', Ui:'30px G14', Big:'48px G11B', Clock:'144px G11B', Cell:'36px G11', CellBold:'36px G11B', Note:'16px G7', Label:'22px G11B', Head:'33px G11B' };
 let curFont = FONTS.Ui;
 function font(f){ curFont = FONTS[f]; ctx.font = curFont; }
 // datum: TL TC TR ML MC MR
@@ -69,11 +69,12 @@ function box(x,y,w,h,filled,r=6,thick=2){
   ctx.lineWidth = thick; ctx.strokeStyle = BLACK; rr(x+thick/2,y+thick/2,w-thick,h-thick,Math.max(0,r-thick/2)); ctx.stroke();
 }
 function hline(x,y,w,t=1){ fillRect(x,y,w,t,BLACK); }
-function battery(x,y,pct,charging){
-  ctx.lineWidth = 2; ctx.strokeStyle = BLACK; ctx.strokeRect(x+1,y+1,28,14);
-  fillRect(x+30,y+4,3,8,BLACK);
-  if (pct > 0) fillRect(x+3,y+3,Math.max(1,Math.round(24*Math.min(pct,100)/100)),10,BLACK);
-  if (charging) fillRect(x+12,y+6,6,4,WHITE);
+function battery(x,y,pct,charging,fg=BLACK){
+  const bg = fg === BLACK ? WHITE : BLACK;
+  ctx.lineWidth = 2; ctx.strokeStyle = fg; ctx.strokeRect(x+1,y+1,28,14);
+  fillRect(x+30,y+4,3,8,fg);
+  if (pct > 0) fillRect(x+3,y+3,Math.max(1,Math.round(24*Math.min(pct,100)/100)),10,fg);
+  if (charging) fillRect(x+12,y+6,6,4,bg);
 }
 // 전자잉크처럼 흑백으로 만듦
 function toMono(){
@@ -429,22 +430,28 @@ const gNew = lv => [newGame, fNewGame, kNewGame][curGame](lv);
 
 // ---------------------------------------------------------------- 화면 상태
 let screen = 'Home', sel = -1, cursor = -1, memoMode = false, pendingNew = -1, enterMs = 0, powered = true;
-const STATUS_H = 46;
+const STATUS_H = 52;
 const isPlay = (s = screen) => s === 'Sudoku' || s === 'Futoshiki' || s === 'Kenken';
 function elapsedSec(){ const g = CG(); return g.elapsed + (isPlay() && !g.solved ? Math.floor((Date.now()-enterMs)/1000) : 0); }
 function pauseTimer(){ const g = CG(); if (isPlay() && g.active && !g.solved){ g.elapsed += Math.floor((Date.now()-enterMs)/1000); enterMs = Date.now(); } }
 
 const TITLES = { Menu:'메뉴', Weather:'날씨', PuzzleList:'퍼즐', Settings:'설정', TouchTest:'터치 확인' };
 const titleOf = () => (screen === 'GameHome' || isPlay()) ? gTitle() : (TITLES[screen] || '');
+// 위쪽 검은 띠: [뒤로] 제목 ······ 시각 배터리
 function drawStatus(title){
-  fillRect(0,0,W,STATUS_H,WHITE);
-  const d = new Date();
-  font('Small');
-  text(pad2(d.getHours())+':'+pad2(d.getMinutes()), 16, STATUS_H/2, 'ML');
-  text(title, W/2, STATUS_H/2, 'MC');
-  battery(W-48, STATUS_H/2-8, batteryPct, charging);
-  text(batteryPct+'%', W-56, STATUS_H/2, 'MR');
-  hline(0, STATUS_H-2, W, 2);
+  fillRect(0,0,W,STATUS_H,BLACK);
+  const d = new Date(), my = STATUS_H/2;
+  ctx.lineWidth = 2; ctx.strokeStyle = WHITE; rr(11,11,70,STATUS_H-22,15); ctx.stroke();
+  font('Small'); text('뒤로', 46, my, 'MC', WHITE);
+  font('Head'); text(title, 96, my, 'ML', WHITE);
+  battery(W-46, my-8, batteryPct, charging, WHITE);
+  font('Small'); text(pad2(d.getHours())+':'+pad2(d.getMinutes()), W-56, my, 'MR', WHITE);
+}
+// 아래 안내 줄
+const FOOT_Y = 748;
+function drawFooter(hint){
+  fillRect(0,FOOT_Y,W,H-FOOT_Y,WHITE); hline(0,FOOT_Y,W,2);
+  font('Small'); text(hint, W/2, (FOOT_Y+H)/2+1, 'MC');
 }
 
 // 홈
@@ -452,11 +459,12 @@ const HC = { x:20, y:495, w:440, h:90 };
 function drawHomeTop(){
   fillRect(0,0,W,298,WHITE);
   const d = new Date();
-  font('Ui'); text(`${d.getMonth()+1}월 ${d.getDate()}일 ${WEEKDAYS[d.getDay()]}`, 20, 22);
-  battery(W-48, 30, batteryPct, charging);
-  font('Small'); text(batteryPct+'%', W-56, 38, 'MR');
-  font('Clock'); text(pad2(d.getHours())+':'+pad2(d.getMinutes()), W/2, 172, 'MC');
-  font('Ui'); text(d.getHours() < 12 ? '오전' : '오후', W/2, 262, 'TC');
+  fillRect(0,0,W,STATUS_H,BLACK);
+  font('Head'); text(`${d.getMonth()+1}월 ${d.getDate()}일 ${WEEKDAYS[d.getDay()]}`, 18, STATUS_H/2, 'ML', WHITE);
+  battery(W-46, STATUS_H/2-8, batteryPct, charging, WHITE);
+  font('Small'); text(batteryPct+'%', W-56, STATUS_H/2, 'MR', WHITE);
+  font('Clock'); text(pad2(d.getHours())+':'+pad2(d.getMinutes()), W/2, 178, 'MC');
+  font('Ui'); text(d.getHours() < 12 ? '오전' : '오후', W/2, 266, 'TC');
 }
 function drawHome(){
   clear(); drawHomeTop();
@@ -468,49 +476,56 @@ function drawHome(){
   const g = CG(), can = g.active && !g.solved;
   font('Ui'); text(can ? '이어 하기' : '새 퍼즐 시작', HC.x+24, HC.y+HC.h/2, 'ML');
   if (can){ font('Small'); text(`${gTitle()} · ${LEVEL_NAMES[g.level]} · ${Math.floor(g.elapsed/60)}분`, HC.x+HC.w-24, HC.y+HC.h/2, 'MR'); }
-  font('Small'); text('화면을 누르면 메뉴', W/2, 752, 'TC');
+  drawFooter('화면을 누르면 메뉴');
 }
 
 // 목록
 const LIST = { x:20, y:70, w:W-40 };
-let items = [], itemH = 92, itemGap = 14;
+// 목록: 테두리 안에 얇은 줄로 나눈 줄 (한 화면 8줄)
+const ROWS = { x:12, y:STATUS_H+14, w:W-24, h:80 };
+let items = [];
 function buildItems(){
-  if (screen === 'Menu'){ itemH = 92; itemGap = 14; items = [['시계','clock'],['날씨','weather'],['퍼즐','puzzle'],['설정','settings']].map(([l,ic]) => ({l,s:'',en:true,ic:ICONS[ic]})); }
+  if (screen === 'Menu'){ items = [['시계','clock'],['날씨','weather'],['퍼즐','puzzle'],['설정','settings']].map(([l,ic]) => ({l,s:'',en:true,ic:ICONS[ic]})); }
   else if (screen === 'PuzzleList'){
-    itemH = 92; itemGap = 14;
     items = [ {l:'스도쿠', s: game.active && !game.solved ? LEVEL_NAMES[game.level]+' 진행 중' : '', en:true, ic:ICONS.sudoku},
               {l:'후토시키', s: fgame.active && !fgame.solved ? LEVEL_NAMES[fgame.level]+' 진행 중' : '', en:true, ic:ICONS.futoshiki}, {l:'켄켄', s: kgame.active && !kgame.solved ? LEVEL_NAMES[kgame.level]+' 진행 중' : '', en:true, ic:ICONS.kenken} ];
   } else if (screen === 'Settings'){
-    itemH = 92; itemGap = 14;
     items = [{l:'시간 맞추기',s:'폰 시간 사용',en:true},{l:'화면 깨끗하게',s:'잔상 지우기',en:true},{l:'터치 확인',s:'누른 곳 표시',en:true},{l:'전원 끄기',s:'▲▼ 함께 3초도 됨',en:true}];
   }
 }
-const itemY = i => LIST.y + i*(itemH+itemGap);
+const itemY = i => ROWS.y + i*ROWS.h;
+const itemH = ROWS.h;
+function drawRowsFrame(){
+  const n = items.length, y0 = ROWS.y, h = n*ROWS.h;
+  fillRect(ROWS.x, y0-3, ROWS.w, 3, BLACK); fillRect(ROWS.x, y0+h, ROWS.w, 3, BLACK);
+  fillRect(ROWS.x-3, y0-3, 3, h+6, BLACK); fillRect(ROWS.x+ROWS.w, y0-3, 3, h+6, BLACK);
+  for (let i = 1; i < n; i++) fillRect(ROWS.x, ROWS.y + i*ROWS.h - 1, ROWS.w, 2, BLACK);
+}
 function drawItem(i){
   const y = itemY(i), it = items[i], focus = i === sel, fg = focus ? WHITE : BLACK;
-  fillRect(LIST.x-2, y-2, LIST.w+4, itemH+4, WHITE);
-  if (focus) box(LIST.x,y,LIST.w,itemH,true,8); else box(LIST.x,y,LIST.w,itemH,false,8,it.en?2:1);
-  let tx = LIST.x+24;
-  if (it.ic){ drawIcon(it.ic, LIST.x+16, y+(itemH-64)/2, 2, fg); tx = LIST.x+96; }
-  font('Ui'); text(it.l, tx, y+itemH/2, 'ML', fg);
-  if (it.s){ font('Small'); text(it.s, LIST.x+LIST.w-24, y+itemH/2, 'MR', fg); }
+  fillRect(ROWS.x, y, ROWS.w, ROWS.h, focus ? BLACK : WHITE);
+  font('Head'); text(it.l, ROWS.x+20, y+ROWS.h/2, 'ML', it.en || focus ? fg : BLACK);
+  if (!it.en && !focus) for (let px = ROWS.x+20; px < ROWS.x+20+ctx.measureText(it.l).width; px += 2) fillRect(px, y+ROWS.h/2, 1, 1, WHITE);
+  let rx = ROWS.x+ROWS.w-16;
+  if (it.ic){ drawIcon(it.ic, rx-32, y+(ROWS.h-32)/2, 1, fg); rx -= 48; }
+  if (it.s){ font('Small'); text(it.s, rx, y+ROWS.h/2, 'MR', fg); }
 }
 function drawList(){
   clear(); drawStatus(titleOf()); buildItems();
-  items.forEach((_,i) => drawItem(i));
+  items.forEach((_,i) => drawItem(i)); drawRowsFrame();
   if (screen === 'Settings'){
-    const y = itemY(items.length)+10; font('Small');
+    const y = itemY(items.length)+24; font('Small');
     text(`배터리 ${batteryPct}%${charging ? ' · USB 연결' : ''}`, 24, y);
     text('터치 연결됨 (웹 미리보기)', 24, y+36);
     text('펌웨어 시제품 0.1', 24, y+72);
   }
-  font('Small'); text('▲▼ 이동 · 가운데 선택 · 길게 뒤로', W/2, 752, 'TC');
+  drawFooter('▲▼ 이동 · ● 고르기');
 }
 function drawWeather(){
   clear(); drawStatus('날씨');
   font('Ui'); text('날씨는 다음 단계에서 붙입니다', W/2, 340, 'MC');
   font('Small'); text('Open-Meteo · 진주 · 시간대별과 주간 2쪽', W/2, 392, 'MC');
-  text('길게 누르거나 위쪽 줄을 누르면 메뉴', W/2, 752, 'TC');
+  drawFooter('뒤로를 누르면 메뉴');
 }
 
 // 스도쿠 첫 화면
@@ -544,7 +559,7 @@ function drawGameHome(){
     const st = CST();
     text(st.solved[lv] ? `${st.solved[lv]}판 · 가장 빠름 ${Math.ceil(st.best[lv]/60)}분` : '아직 없음', LIST.x+LIST.w-4, ly, 'MR');
   }
-  text('▲▼ 이동 · 가운데 선택 · 길게 뒤로', W/2, 752, 'TC');
+  drawFooter('▲▼ 이동 · ● 고르기');
 }
 function shActivate(i){
   if (i === 0){ if (canContinue()){ cursor = -1; go(gPlay()); } return; }
@@ -851,7 +866,7 @@ function activate(i){
 function moveSel(d){
   const old = sel;
   sel = sel < 0 ? (d > 0 ? 0 : items.length-1) : (sel + d + items.length) % items.length;
-  if (old >= 0) drawItem(old); drawItem(sel); present('part');
+  if (old >= 0) drawItem(old); drawItem(sel); drawRowsFrame(); present('part');
 }
 function refreshSudokuBody(){
   drawSudokuInfo(); drawBoard(); drawPad();
@@ -896,7 +911,7 @@ function onTap(x,y){
   if (screen === 'Kenken'){ kenTap(x,y); return; }
   if (screen === 'GameHome'){ for (let i = 0; i < 4; i++){ const [bx,by,bw,bh] = shRect(i); if (x >= bx && x < bx+bw && y >= by && y < by+bh){ shActivate(i); return; } } return; }
   if (['Menu','PuzzleList','Settings'].includes(screen))
-    for (let i = 0; i < items.length; i++){ const iy = itemY(i); if (x >= LIST.x && x < LIST.x+LIST.w && y >= iy && y < iy+itemH){ activate(i); return; } }
+    for (let i = 0; i < items.length; i++){ const iy = itemY(i); if (x >= ROWS.x && x < ROWS.x+ROWS.w && y >= iy && y < iy+itemH){ activate(i); return; } }
 }
 function onButton(btn, long){
   if (!powered){ if (btn === 'ok' && long){ powered = true; screen = 'Home'; drawHome(); present('full'); } return; }

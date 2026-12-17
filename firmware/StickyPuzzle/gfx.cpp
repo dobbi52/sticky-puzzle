@@ -8,6 +8,7 @@
 #include "src/fonts/font_cell_bold.h"
 #include "src/fonts/font_note.h"
 #include "src/fonts/font_label.h"
+#include "src/fonts/font_head.h"
 
 Seeed_GFX display(Seeed_Product::reTerminal_Sticky);
 
@@ -29,7 +30,7 @@ bool begin() {
 void font(Font f) {
   if (currentFont == f) return;
   static const uint8_t* const data[] = {font_small, font_ui, font_big, font_clock,
-                                        font_cell, font_cell_bold, font_note, font_label};
+                                        font_cell, font_cell_bold, font_note, font_label, font_head};
   display.unloadFont();
   display.loadFont(data[f]);
   currentFont = f;
@@ -61,14 +62,15 @@ void dither(int x, int y, int w, int h) {
     for (int i = (j & 1); i < w; i += 2) display.drawPixel(x + i, y + j, BLACK);
 }
 
-void battery(int x, int y, int percent, bool charging) {
+void battery(int x, int y, int percent, bool charging, uint16_t fg) {
   // 몸통 30x16, 꼭지 3x8
-  display.drawRect(x, y, 30, 16, BLACK);
-  display.drawRect(x + 1, y + 1, 28, 14, BLACK);
-  display.fillRect(x + 30, y + 4, 3, 8, BLACK);
-  if (percent > 0) display.fillRect(x + 3, y + 3, max(1, 24 * min(percent, 100) / 100), 10, BLACK);
-  if (charging) {  // 번개 대신 작은 흰 줄
-    display.fillRect(x + 12, y + 6, 6, 4, WHITE);
+  uint16_t bg = fg == BLACK ? WHITE : BLACK;
+  display.drawRect(x, y, 30, 16, fg);
+  display.drawRect(x + 1, y + 1, 28, 14, fg);
+  display.fillRect(x + 30, y + 4, 3, 8, fg);
+  if (percent > 0) display.fillRect(x + 3, y + 3, max(1, 24 * min(percent, 100) / 100), 10, fg);
+  if (charging) {  // 번개 대신 작은 줄
+    display.fillRect(x + 12, y + 6, 6, 4, bg);
   }
 }
 
