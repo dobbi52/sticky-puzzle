@@ -7,6 +7,7 @@
 #include "src/fonts/font_cell.h"
 #include "src/fonts/font_cell_bold.h"
 #include "src/fonts/font_note.h"
+#include "src/fonts/font_label.h"
 
 Seeed_GFX display(Seeed_Product::reTerminal_Sticky);
 
@@ -28,7 +29,7 @@ bool begin() {
 void font(Font f) {
   if (currentFont == f) return;
   static const uint8_t* const data[] = {font_small, font_ui, font_big, font_clock,
-                                        font_cell, font_cell_bold, font_note};
+                                        font_cell, font_cell_bold, font_note, font_label};
   display.unloadFont();
   display.loadFont(data[f]);
   currentFont = f;

@@ -12,7 +12,7 @@ constexpr int H = 800;
 constexpr uint16_t BLACK = TFT_BLACK;
 constexpr uint16_t WHITE = TFT_WHITE;
 
-enum Font : uint8_t { Small, Ui, Big, Clock, Cell, CellBold, Note };
+enum Font : uint8_t { Small, Ui, Big, Clock, Cell, CellBold, Note, Label };
 
 bool begin();
 void font(Font f);

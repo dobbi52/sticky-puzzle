@@ -1,18 +1,19 @@
 // =====================================================================
 //  Sticky 퍼즐 — reTerminal Sticky용 시계 + 퍼즐 펌웨어 (시제품 0.1)
-//  화면: 홈(시계) · 메뉴 · 날씨(자리만) · 퍼즐 목록 · 스도쿠 · 후토시키 · 설정 · 터치 확인
+//  화면: 홈(시계) · 메뉴 · 날씨(자리만) · 퍼즐 목록 · 스도쿠 · 후토시키 · 켄켄 · 설정 · 터치 확인
 // =====================================================================
 #include "config.h"
 #include "board.h"
 #include "gfx.h"
 #include "sudoku.h"
 #include "futoshiki.h"
+#include "kenken.h"
 #include <Preferences.h>
 #include "icons.h"
 
 using namespace gfx;
 
-enum class Screen : uint8_t { Home, Menu, Weather, PuzzleList, GameHome, Sudoku, Futoshiki, Settings, TouchTest };
+enum class Screen : uint8_t { Home, Menu, Weather, PuzzleList, GameHome, Sudoku, Futoshiki, Kenken, Settings, TouchTest };
 
 static Screen screen = Screen::Home;
 static int sel = -1;                 // 버튼으로 고른 목록 항목 (-1 = 없음)
@@ -20,7 +21,7 @@ static uint32_t lastInputMs = 0;
 static int lastMinute = -1;
 
 // 퍼즐 화면 상태
-static int curGame = 0;              // 0 스도쿠, 1 후토시키
+static int curGame = 0;              // 0 스도쿠, 1 후토시키, 2 켄켄
 static int cursor = -1;              // 고른 칸
 static bool memoMode = false;
 static uint32_t playEnterMs = 0;
@@ -38,24 +39,42 @@ static bool nowTime(struct tm& t) { return board::rtcRead(t); }
 static const char* WEEKDAYS[] = {"일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"};
 
 // ---- 게임별로 다른 값 (curGame 기준) ----
-static bool gActive() {
-  return curGame == 0 ? (sudoku::game.active && !sudoku::game.solved)
-                      : (futoshiki::game.active && !futoshiki::game.solved);
+static bool gIsActive(int g) {
+  if (g == 0) return sudoku::game.active && !sudoku::game.solved;
+  if (g == 1) return futoshiki::game.active && !futoshiki::game.solved;
+  return kenken::game.active && !kenken::game.solved;
 }
-static bool gSolved() { return curGame == 0 ? sudoku::game.solved : futoshiki::game.solved; }
-static uint8_t gLevel() { return curGame == 0 ? sudoku::game.level : futoshiki::game.level; }
-static uint32_t& gElapsed() { return curGame == 0 ? sudoku::game.elapsedSec : futoshiki::game.elapsedSec; }
-static GameStats& gStats() { return curGame == 0 ? sudoku::stats : futoshiki::stats; }
-static void gSave() { if (curGame == 0) sudoku::save(); else futoshiki::save(); }
-static void gNew(int lv) { if (curGame == 0) sudoku::newGame(lv); else futoshiki::newGame(lv); }
+static bool gActive() { return gIsActive(curGame); }
+static bool gSolved() {
+  return curGame == 0 ? sudoku::game.solved : curGame == 1 ? futoshiki::game.solved : kenken::game.solved;
+}
+static uint8_t gLevelOf(int g) {
+  return g == 0 ? sudoku::game.level : g == 1 ? futoshiki::game.level : kenken::game.level;
+}
+static uint8_t gLevel() { return gLevelOf(curGame); }
+static uint32_t& gElapsed() {
+  return curGame == 0 ? sudoku::game.elapsedSec : curGame == 1 ? futoshiki::game.elapsedSec : kenken::game.elapsedSec;
+}
+static GameStats& gStats() { return curGame == 0 ? sudoku::stats : curGame == 1 ? futoshiki::stats : kenken::stats; }
+static void gSave() {
+  if (curGame == 0) sudoku::save();
+  else if (curGame == 1) futoshiki::save();
+  else kenken::save();
+}
+static void gNew(int lv) {
+  if (curGame == 0) sudoku::newGame(lv);
+  else if (curGame == 1) futoshiki::newGame(lv);
+  else kenken::newGame(lv);
+}
 static void gRecordSolve() {
   if (curGame == 0) sudoku::recordSolve(gLevel(), gElapsed());
-  else futoshiki::recordSolve(gLevel(), gElapsed());
+  else if (curGame == 1) futoshiki::recordSolve(gLevel(), gElapsed());
+  else kenken::recordSolve(gLevel(), gElapsed());
 }
-static const char* gTitle() { return curGame == 0 ? "스도쿠" : "후토시키"; }
-static const uint32_t* gIcon() { return curGame == 0 ? ICON_SUDOKU : ICON_FUTOSHIKI; }
-static Screen gPlay() { return curGame == 0 ? Screen::Sudoku : Screen::Futoshiki; }
-static bool isPlay() { return screen == Screen::Sudoku || screen == Screen::Futoshiki; }
+static const char* gTitle() { return curGame == 0 ? "스도쿠" : curGame == 1 ? "후토시키" : "켄켄"; }
+static const uint32_t* gIcon() { return curGame == 0 ? ICON_SUDOKU : curGame == 1 ? ICON_FUTOSHIKI : ICON_KENKEN; }
+static Screen gPlay() { return curGame == 0 ? Screen::Sudoku : curGame == 1 ? Screen::Futoshiki : Screen::Kenken; }
+static bool isPlay() { return screen == Screen::Sudoku || screen == Screen::Futoshiki || screen == Screen::Kenken; }
 
 static void saveLastGame() {
   Preferences p;
@@ -63,7 +82,7 @@ static void saveLastGame() {
 }
 static void loadLastGame() {
   Preferences p;
-  if (p.begin("sticky", true)) { curGame = p.getUChar("last", 0) ? 1 : 0; p.end(); }
+  if (p.begin("sticky", true)) { curGame = min<int>(p.getUChar("last", 0), 2); p.end(); }
 }
 
 static uint32_t playElapsedSec() {
@@ -190,15 +209,13 @@ static void buildItems() {
     setItem(3, "설정", "", true, ICON_SETTINGS);
   } else if (screen == Screen::PuzzleList) {
     itemCount = 3; itemH = 92; itemGap = 14;
-    char sub[40] = "";
-    if (sudoku::game.active && !sudoku::game.solved)
-      snprintf(sub, sizeof sub, "%s 진행 중", sudoku::levelName(sudoku::game.level));
-    setItem(0, "스도쿠", sub, true, ICON_SUDOKU);
-    sub[0] = 0;
-    if (futoshiki::game.active && !futoshiki::game.solved)
-      snprintf(sub, sizeof sub, "%s 진행 중", sudoku::levelName(futoshiki::game.level));
-    setItem(1, "후토시키", sub, true, ICON_FUTOSHIKI);
-    setItem(2, "켄켄", "준비 중", false, ICON_KENKEN);
+    static const char* names[3] = {"스도쿠", "후토시키", "켄켄"};
+    static const uint32_t* icons[3] = {ICON_SUDOKU, ICON_FUTOSHIKI, ICON_KENKEN};
+    for (int g = 0; g < 3; g++) {
+      char sub[40] = "";
+      if (gIsActive(g)) snprintf(sub, sizeof sub, "%s 진행 중", sudoku::levelName(gLevelOf(g)));
+      setItem(g, names[g], sub, true, icons[g]);
+    }
   } else if (screen == Screen::Settings) {
     itemCount = 4; itemH = 92; itemGap = 14;
     setItem(0, "시간 맞추기", WIFI_SSID[0] ? "Wi-Fi" : "Wi-Fi 설정 필요", WIFI_SSID[0] != 0);
@@ -244,7 +261,8 @@ static const char* screenTitle() {
     case Screen::PuzzleList: return "퍼즐";
     case Screen::GameHome:
     case Screen::Sudoku:
-    case Screen::Futoshiki: return gTitle();
+    case Screen::Futoshiki:
+    case Screen::Kenken: return gTitle();
     case Screen::Settings: return "설정";
     case Screen::TouchTest: return "터치 확인";
     default: return "";
@@ -611,7 +629,7 @@ static void fPadRect(int k, int& x, int& y, int& w) {  // k 0..5 숫자, 6 메�
   w = (k == 6) ? FPAD_W * 2 + PAD_GAP : FPAD_W;
 }
 
-static void drawFutoPad() {
+static void drawFutoPad(int (*count)(uint8_t) = futoshiki::countPlaced) {  // 1~6 숫자판 (켄켄도 같이 씀)
   display.fillRect(0, FPAD_Y - 4, W, FACT_Y + ACT_H + 4 - (FPAD_Y - 4), WHITE);
   char s[2] = {0, 0};
   for (int k = 0; k < 7; k++) {
@@ -622,7 +640,7 @@ static void drawFutoPad() {
       s[0] = '1' + k;
       font(CellBold);
       text(s, x + w / 2, y + FPAD_H / 2, MC_DATUM);
-      if (futoshiki::countPlaced(k + 1) >= FN) display.fillRect(x + 20, y + FPAD_H / 2, w - 40, 3, BLACK);
+      if (count(k + 1) >= FN) display.fillRect(x + 20, y + FPAD_H / 2, w - 40, 3, BLACK);
     } else {
       box(x, y, w, FPAD_H, memoMode, 8, 2);
       font(Ui);
@@ -645,6 +663,99 @@ static void drawFuto() {
   drawFutoBoard();
   drawFutoPad();
   if (futoshiki::game.solved) drawSolvedBanner();
+}
+
+// =====================================================================
+// 켄켄 화면 (6x6, 칸 72px, 묶음 경계는 굵은 선, 묶음 첫 칸에 목표 수와 계산)
+// =====================================================================
+constexpr int KN = kenken::N;
+constexpr int KC = 72;
+constexpr int KB_W = KN * KC;                                // 432
+constexpr int KBX = (W - KB_W) / 2, KBY = 90;                // 숫자판·아래 버튼은 후토시키와 같은 자리
+
+static int kCellX(int c) { return KBX + c * KC; }
+static int kCellY(int r) { return KBY + r * KC; }
+
+static void drawKenInfo() {
+  display.fillRect(0, STATUS_H, W, KBY - STATUS_H - 2, WHITE);
+  font(Small);
+  char left[32], buf[16];
+  snprintf(left, sizeof left, "%s%s", sudoku::levelName(kenken::game.level), memoMode ? " · 메모 켬" : "");
+  text(left, 18, (STATUS_H + KBY) / 2, ML_DATUM);
+  if (kenken::anyMistake()) text("틀린 곳 있음", W / 2 + 30, (STATUS_H + KBY) / 2, MC_DATUM);
+  snprintf(buf, sizeof buf, "%lu분", (unsigned long)(playElapsedSec() / 60));
+  text(buf, W - 18, (STATUS_H + KBY) / 2, MR_DATUM);
+}
+
+static void drawKenCell(int i) {
+  const auto& g = kenken::game;
+  int x = kCellX(i % KN), y = kCellY(i / KN);
+  display.fillRect(x + 2, y + 2, KC - 3, KC - 3, WHITE);
+  bool selected = (i == cursor);
+  uint16_t fg = selected ? WHITE : BLACK;
+  if (selected) display.fillRect(x + 4, y + 4, KC - 7, KC - 7, BLACK);
+  uint8_t v = g.value[i];
+  // 고른 칸과 같은 숫자는 옅은 점무늬 바탕 (목표 수 아래쪽만)
+  if (v && !selected && cursor >= 0 && g.value[cursor] == v)
+    for (int py = y + 30; py < y + KC - 4; py += 2)
+      for (int px = x + 5 + ((py - y) / 2) % 2 * 2; px < x + KC - 4; px += 4) display.drawPixel(px, py, BLACK);
+  // 목표 수: 묶음 계산이 틀리면 뒤집어서 표시
+  if (kenken::isCageLabelCell(i)) {
+    int k = g.cage[i];
+    char lab[12];
+    kenken::cageLabel(k, lab, sizeof lab);
+    font(Label);
+    if (kenken::cageWrong(k)) {
+      display.fillRect(x + 4, y + 4, textWidth(lab) + 6, 24, fg);
+      text(lab, x + 7, y + 5, TL_DATUM, selected ? BLACK : WHITE);
+    } else {
+      text(lab, x + 7, y + 5, TL_DATUM, fg);
+    }
+  }
+  char s[2] = {0, 0};
+  if (v) {
+    s[0] = '0' + v;
+    font(Cell);
+    text(s, x + KC / 2 + 1, y + 46, MC_DATUM, fg);
+    if (kenken::hasConflict(i))
+      for (int t = 0; t < 3; t++) display.drawRect(x + KC / 2 - 22 + t, y + 26 + t, 44 - 2 * t, 40 - 2 * t, fg);
+  } else if (g.notes[i]) {
+    font(Note);
+    for (int n = 1; n <= KN; n++) {
+      if (!(g.notes[i] & (1 << n))) continue;
+      s[0] = '0' + n;
+      text(s, x + 16 + ((n - 1) % 3) * 20, y + 40 + ((n - 1) / 3) * 18, MC_DATUM, fg);
+    }
+  }
+}
+
+static void drawKenBoard() {
+  const auto& g = kenken::game;
+  display.fillRect(KBX - 3, KBY - 3, KB_W + 6, KB_W + 6, WHITE);
+  for (int i = 0; i < kenken::CELLS; i++) drawKenCell(i);
+  for (int k = 1; k < KN; k++) {                     // 가는 칸 선
+    display.fillRect(KBX + k * KC, KBY, 1, KB_W, BLACK);
+    display.fillRect(KBX, KBY + k * KC, KB_W, 1, BLACK);
+  }
+  for (int r = 0; r < KN; r++)                       // 묶음 경계 (굵게)
+    for (int c = 0; c < KN; c++) {
+      int i = r * KN + c;
+      if (c < KN - 1 && g.cage[i] != g.cage[i + 1]) display.fillRect(kCellX(c + 1) - 2, kCellY(r) - 2, 4, KC + 4, BLACK);
+      if (r < KN - 1 && g.cage[i] != g.cage[i + KN]) display.fillRect(kCellX(c) - 2, kCellY(r + 1) - 2, KC + 4, 4, BLACK);
+    }
+  display.fillRect(KBX - 3, KBY - 3, KB_W + 6, 4, BLACK);  // 바깥 테두리
+  display.fillRect(KBX - 3, KBY + KB_W - 1, KB_W + 6, 4, BLACK);
+  display.fillRect(KBX - 3, KBY - 3, 4, KB_W + 6, BLACK);
+  display.fillRect(KBX + KB_W - 1, KBY - 3, 4, KB_W + 6, BLACK);
+}
+
+static void drawKen() {
+  clear();
+  drawStatus("켄켄");
+  drawKenInfo();
+  drawKenBoard();
+  drawFutoPad(kenken::countPlaced);
+  if (kenken::game.solved) drawSolvedBanner();
 }
 
 // =====================================================================
@@ -689,6 +800,7 @@ static void drawCurrent() {
     case Screen::GameHome: drawGameHome(); break;
     case Screen::Sudoku: drawSudoku(); break;
     case Screen::Futoshiki: drawFuto(); break;
+    case Screen::Kenken: drawKen(); break;
     case Screen::TouchTest: drawTouchTest(); break;
   }
 }
@@ -705,7 +817,7 @@ static void go(Screen s, bool clean) {
   screen = s;
   sel = -1;
   pendingNewLevel = -1;
-  if (s == Screen::Sudoku || s == Screen::Futoshiki) { playEnterMs = millis(); memoMode = false; saveLastGame(); }
+  if (s == Screen::Sudoku || s == Screen::Futoshiki || s == Screen::Kenken) { playEnterMs = millis(); memoMode = false; saveLastGame(); }
   drawCurrent();
   if (clean) showFull(); else showScreen();
 }
@@ -728,7 +840,8 @@ static void back() {
     case Screen::Menu: go(Screen::Home); break;
     case Screen::TouchTest: go(Screen::Settings); break;
     case Screen::Sudoku:
-    case Screen::Futoshiki: go(Screen::GameHome); break;
+    case Screen::Futoshiki:
+    case Screen::Kenken: go(Screen::GameHome); break;
     case Screen::GameHome: go(Screen::PuzzleList); break;
     default: go(Screen::Menu); break;
   }
@@ -772,7 +885,7 @@ static void activate(int i) {
     else if (i == 2) go(Screen::PuzzleList);
     else go(Screen::Settings);
   } else if (screen == Screen::PuzzleList) {
-    if (i <= 1) { curGame = i; go(Screen::GameHome); }
+    if (i <= 2) { curGame = i; go(Screen::GameHome); }
   } else if (screen == Screen::Settings) {
     if (i == 0) doTimeSync();
     else if (i == 1) { drawCurrent(); showFull(); }
@@ -920,6 +1033,65 @@ static void futoTap(int x, int y) {
 }
 
 // =====================================================================
+// 켄켄 입력
+// =====================================================================
+static void refreshKenBody() {
+  drawKenInfo();
+  drawKenBoard();
+  drawFutoPad(kenken::countPlaced);
+  bool justSolved = false;
+  if (!kenken::game.solved && kenken::checkSolved()) {
+    kenken::game.elapsedSec += (millis() - playEnterMs) / 1000;
+    justSolved = true;
+    kenken::save();
+    gRecordSolve();
+  }
+  if (kenken::game.solved) drawSolvedBanner();
+  if (justSolved) showFull();
+  else showPart(0, STATUS_H, W, FACT_Y + ACT_H + 4 - STATUS_H);
+  if (++movesSinceSave >= 10) { pauseTimer(); kenken::save(); movesSinceSave = 0; }
+}
+
+static void kenAction(int k) {  // 0 지우기, 1 되돌리기, 2 나가기
+  if (k == 2) { go(Screen::GameHome); return; }
+  bool changed = (k == 0) ? (cursor >= 0 && kenken::clearCell(cursor)) : kenken::undo();
+  if (changed) refreshKenBody();
+}
+
+static void kenTap(int x, int y) {
+  if (kenken::game.solved) { go(Screen::GameHome); return; }
+  if (x >= KBX && x < KBX + KB_W && y >= KBY && y < KBY + KB_W) {
+    cursor = ((y - KBY) / KC) * KN + (x - KBX) / KC;
+    drawKenBoard();
+    showPart(KBX - 3, KBY - 3, KB_W + 6, KB_W + 6);
+    return;
+  }
+  for (int k = 0; k < 7; k++) {
+    int px, py, pw;
+    fPadRect(k, px, py, pw);
+    if (x >= px && x < px + pw && y >= py && y < py + FPAD_H) {
+      if (k == 6) {
+        memoMode = !memoMode;
+        drawKenInfo();
+        drawFutoPad(kenken::countPlaced);
+        showPart(0, STATUS_H, W, KBY - STATUS_H);
+        showPart(0, FPAD_Y - 4, W, FACT_Y + ACT_H + 4 - (FPAD_Y - 4));
+        return;
+      }
+      if (cursor < 0) return;
+      bool changed = memoMode ? kenken::toggleNote(cursor, k + 1) : kenken::setValue(cursor, k + 1);
+      if (changed) refreshKenBody();
+      return;
+    }
+  }
+  if (y >= FACT_Y && y < FACT_Y + ACT_H)
+    for (int k = 0; k < 3; k++) {
+      int bx = PAD_X + k * (ACT_W + PAD_GAP);
+      if (x >= bx && x < bx + ACT_W) { kenAction(k); return; }
+    }
+}
+
+// =====================================================================
 // 입력 처리
 // =====================================================================
 static void onTap(int x, int y) {
@@ -941,6 +1113,7 @@ static void onTap(int x, int y) {
   if (y < STATUS_H) { back(); return; }
   if (screen == Screen::Sudoku) { sudokuTap(x, y); return; }
   if (screen == Screen::Futoshiki) { futoTap(x, y); return; }
+  if (screen == Screen::Kenken) { kenTap(x, y); return; }
   if (screen == Screen::GameHome) {
     for (int i = 0; i < 4; i++) {
       int bx, by, bw, bh;
@@ -988,6 +1161,11 @@ static void onButton(const board::ButtonEvent& e) {
       else if (e.btn == Btn::Down) futoAction(0);
       else if (e.btn == Btn::Ok) go(Screen::GameHome);
       break;
+    case Screen::Kenken:
+      if (e.btn == Btn::Up) kenAction(1);
+      else if (e.btn == Btn::Down) kenAction(0);
+      else if (e.btn == Btn::Ok) go(Screen::GameHome);
+      break;
     case Screen::GameHome:
       if (e.btn == Btn::Up) shMoveSel(-1);
       else if (e.btn == Btn::Down) shMoveSel(1);
@@ -1019,6 +1197,9 @@ static void clockTick(bool force = false) {
     } else if (screen == Screen::Futoshiki) {
       drawFutoInfo();
       showPart(0, 0, W, FBY - 2);
+    } else if (screen == Screen::Kenken) {
+      drawKenInfo();
+      showPart(0, 0, W, KBY - 2);
     } else {
       showPart(0, 0, W, STATUS_H);
     }
@@ -1038,6 +1219,8 @@ void setup() {
   sudoku::loadStats();
   futoshiki::load();
   futoshiki::loadStats();
+  kenken::load();
+  kenken::loadStats();
   loadLastGame();
 
   struct tm t;

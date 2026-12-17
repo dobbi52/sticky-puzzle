@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Sticky 퍼즐 미리보기</title>
-<meta name="claude:search" content="작은 흑백 전자잉크 기기용 시계·스도쿠 펌웨어를 휴대폰에서 미리 만져 보는 시뮬레이터입니다. 픽셀 글꼴로 그린 세로 화면에서 홈 시계, 메뉴, 스도쿠(메모·되돌리기·지우기)를 터치와 옆 버튼으로 조작합니다. 실제 크기 보기와 전자잉크 깜빡임 흉내를 켜고 끌 수 있습니다.">
+<meta name="claude:search" content="작은 흑백 전자잉크 기기용 시계·퍼즐(스도쿠·후토시키·켄켄) 펌웨어를 휴대폰에서 미리 만져 보는 시뮬레이터입니다. 픽셀 글꼴로 그린 세로 화면에서 홈 시계, 메뉴, 스도쿠(메모·되돌리기·지우기)를 터치와 옆 버튼으로 조작합니다. 실제 크기 보기와 전자잉크 깜빡임 흉내를 켜고 끌 수 있습니다.">
 <style>
 /*FONTS*/
 html,body{margin:0;background:#2b2b2a;color:#e8e6df;font-family:G11,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -50,7 +50,7 @@ const store = {
 };
 
 // ---------------------------------------------------------------- 글꼴과 그리기
-const FONTS = { Small:'24px G11', Ui:'30px G14', Big:'48px G11B', Clock:'144px G11B', Cell:'36px G11', CellBold:'36px G11B', Note:'16px G7' };
+const FONTS = { Small:'24px G11', Ui:'30px G14', Big:'48px G11B', Clock:'144px G11B', Cell:'36px G11', CellBold:'36px G11B', Note:'16px G7', Label:'22px G11B' };
 let curFont = FONTS.Ui;
 function font(f){ curFont = FONTS[f]; ctx.font = curFont; }
 // datum: TL TC TR ML MC MR
@@ -279,20 +279,158 @@ function fMistake(){ for (let i = 0; i < FCELLS; i++) if (fConflict(i)) return t
 const fCount = val => fgame.value.filter(x => x === val).length;
 function fCheckSolved(){ for (let i = 0; i < FCELLS; i++) if (fgame.value[i] !== fgame.solution[i]) return false; fgame.solved = true; return true; }
 
+
+// ---------------------------------------------------------------- 켄켄 6x6
+// 묶음(케이지)마다 목표 수와 계산(+ - × ÷). 같은 줄·칸에 같은 숫자 금지.
+const KN = 6, KCELLS = 36;
+const K_OPS = ['', '+', '-', '×', '÷'];   // 0 = 한 칸짜리(숫자만)
+let kgame = store.get('sticky-kenken') || { active:false };
+let kstats = store.get('sticky-kenken-stats') || { solved:[0,0,0], best:[0,0,0] };
+let kundo = [], kgroup = 0;
+function kSave(){ store.set('sticky-kenken', kgame); }
+function kRecordSolve(lv, sec){ kstats.solved[lv]++; if (!kstats.best[lv] || sec < kstats.best[lv]) kstats.best[lv] = sec; store.set('sticky-kenken-stats', kstats); }
+const kNb = i => { const r = (i/KN)|0, c = i%KN, o = []; if (r > 0) o.push(i-KN); if (r < KN-1) o.push(i+KN); if (c > 0) o.push(i-1); if (c < KN-1) o.push(i+1); return o; };
+const shuffle = a => { for (let k = a.length-1; k > 0; k--){ const j = Math.floor(Math.random()*(k+1)); [a[k],a[j]] = [a[j],a[k]]; } return a; };
+// 난이도: 묶음 최대 크기, 쓸 계산, 한 칸짜리 묶음 수
+const K_LEVELS = [ { maxS:2, ops:[1,2], single:[3,5] }, { maxS:3, ops:[1,2,3,4], single:[1,2] }, { maxS:4, ops:[1,2,3,4], single:[0,0] } ];
+function kCageCells(cage, k){ const out = []; for (let i = 0; i < KCELLS; i++) if (cage[i] === k) out.push(i); return out; }
+function kMakeCages(full, lv){
+  const L = K_LEVELS[lv], cage = new Array(KCELLS).fill(-1);
+  const want = L.single[0] + Math.floor(Math.random()*(L.single[1]-L.single[0]+1));
+  let n = 0, singles = 0;
+  for (const st of shuffle([...Array(KCELLS).keys()])){
+    if (cage[st] >= 0) continue;
+    let size = 2 + Math.floor(Math.random()*(L.maxS-1));
+    if (singles < want){ size = 1; singles++; }
+    const cells = [st]; cage[st] = n;
+    while (cells.length < size){
+      const fr = []; for (const x of cells) for (const y of kNb(x)) if (cage[y] < 0 && !fr.includes(y)) fr.push(y);
+      if (!fr.length) break;
+      const y = fr[Math.floor(Math.random()*fr.length)]; cage[y] = n; cells.push(y);
+    }
+    n++;
+  }
+  // 원하지 않은 한 칸짜리는 옆 묶음에 붙임
+  const size = k => cage.filter(x => x === k).length;
+  let seen = 0;
+  for (let i = 0; i < KCELLS; i++) if (size(cage[i]) === 1 && ++seen > want){
+    const cs = kNb(i).filter(j => size(cage[j]) < L.maxS);
+    if (cs.length) cage[i] = cage[cs[Math.floor(Math.random()*cs.length)]];
+  }
+  const map = {}; let m = 0;
+  for (let i = 0; i < KCELLS; i++){ if (!(cage[i] in map)) map[cage[i]] = m++; cage[i] = map[cage[i]]; }
+  const op = [], target = [];
+  for (let k = 0; k < m; k++){
+    const vals = kCageCells(cage, k).map(i => full[i]);
+    if (vals.length === 1){ op[k] = 0; target[k] = vals[0]; continue; }
+    const a = Math.max(...vals), b = Math.min(...vals), cand = [];
+    for (const o of L.ops){
+      if (o === 1 || o === 3) cand.push(o);
+      else if (vals.length === 2 && o === 2) cand.push(o, o);
+      else if (vals.length === 2 && o === 4 && a % b === 0) cand.push(o, o, o);
+    }
+    op[k] = cand[Math.floor(Math.random()*cand.length)];
+    target[k] = op[k] === 1 ? vals.reduce((x,y) => x+y, 0) : op[k] === 3 ? vals.reduce((x,y) => x*y, 1) : op[k] === 2 ? a-b : a/b;
+  }
+  return { cage, op, target, n:m };
+}
+function kSolve(P, limit){
+  const g = new Array(KCELLS).fill(0), rM = new Array(KN).fill(0), cM = new Array(KN).fill(0);
+  const cells = []; for (let k = 0; k < P.n; k++) cells.push(kCageCells(P.cage, k));
+  function ok(i, v){
+    const k = P.cage[i], t = P.target[k]; let s = v, p = v, filled = 0, other = 0;
+    for (const j of cells[k]) if (j !== i && g[j]){ s += g[j]; p *= g[j]; filled++; other = g[j]; }
+    const rem = cells[k].length - 1 - filled;
+    switch (P.op[k]){
+      case 0: return v === t;
+      case 1: return rem === 0 ? s === t : (s + rem <= t && s + rem*KN >= t);
+      case 3: return rem === 0 ? p === t : t % p === 0;
+      case 2: return rem === 0 ? Math.abs(other - v) === t : (v + t <= KN || v - t >= 1);
+      case 4: return rem === 0 ? (other*t === v || v*t === other) : (v*t <= KN || v % t === 0);
+    }
+  }
+  let count = 0, first = null;
+  (function search(){
+    let best = -1, bestC = 99, bestList = null;
+    for (let i = 0; i < KCELLS; i++){
+      if (g[i]) continue;
+      const used = rM[(i/KN)|0] | cM[i%KN], list = [];
+      for (let v = 1; v <= KN; v++) if (!(used & (1<<v)) && ok(i, v)) list.push(v);
+      if (!list.length) return false;
+      if (list.length < bestC){ best = i; bestC = list.length; bestList = list; if (bestC === 1) break; }
+    }
+    if (best < 0){ count++; if (!first) first = g.slice(); return count >= limit; }
+    const r = (best/KN)|0, c = best%KN;
+    for (const v of bestList){
+      const bit = 1<<v; g[best] = v; rM[r] |= bit; cM[c] |= bit;
+      if (search()) return true;
+      rM[r] &= ~bit; cM[c] &= ~bit; g[best] = 0;
+    }
+    return false;
+  })();
+  return { count, first };
+}
+function kNewGame(level){
+  let P, full;
+  for (let tries = 0; tries < 300; tries++){
+    full = fSolve(new Array(KCELLS).fill(0), new Array(30).fill(0), new Array(30).fill(0), 1, true).first;  // 빈 후토시키 = 무작위 라틴 방진
+    P = kMakeCages(full, level);
+    if (kSolve(P, 2).count === 1) break;
+  }
+  kgame = { level, cage: P.cage, op: P.op, target: P.target, n: P.n, solution: full, value: new Array(KCELLS).fill(0), notes: new Array(KCELLS).fill(0), elapsed: 0, solved: false, active: true };
+  kundo = []; kSave();
+}
+function kRecord(i){ kundo.push({ i, v: kgame.value[i], n: kgame.notes[i], g: kgroup }); if (kundo.length > 200) kundo.shift(); }
+function kSetValue(i, val){
+  if (kgame.solved) return false;
+  kgroup++; kRecord(i);
+  if (kgame.value[i] === val){ kgame.value[i] = 0; return true; }
+  kgame.value[i] = val; kgame.notes[i] = 0;
+  const bit = 1<<val;
+  for (let j = 0; j < KCELLS; j++) if (j !== i && (kgame.notes[j] & bit) && ((j/KN|0) === (i/KN|0) || j%KN === i%KN)){ kRecord(j); kgame.notes[j] &= ~bit; }
+  return true;
+}
+function kToggleNote(i, val){ if (kgame.value[i] || kgame.solved) return false; kgroup++; kRecord(i); kgame.notes[i] ^= (1<<val); return true; }
+function kClear(i){ if (kgame.solved || (!kgame.value[i] && !kgame.notes[i])) return false; kgroup++; kRecord(i); kgame.value[i] = 0; kgame.notes[i] = 0; return true; }
+function kUndo(){
+  if (!kundo.length) return false;
+  const g = kundo[kundo.length-1].g;
+  while (kundo.length && kundo[kundo.length-1].g === g){ const e = kundo.pop(); kgame.value[e.i] = e.v; kgame.notes[e.i] = e.n; }
+  kgame.solved = false; return true;
+}
+function kConflict(i){ const val = kgame.value[i]; if (!val) return false; for (let j = 0; j < KCELLS; j++) if (j !== i && kgame.value[j] === val && ((j/KN|0) === (i/KN|0) || j%KN === i%KN)) return true; return false; }
+// 묶음이 다 찼는데 계산이 안 맞으면 true
+function kCageBad(k){
+  const vals = kCageCells(kgame.cage, k).map(i => kgame.value[i]);
+  if (vals.some(v => !v)) return false;
+  const t = kgame.target[k], a = Math.max(...vals), b = Math.min(...vals);
+  switch (kgame.op[k]){
+    case 0: return vals[0] !== t;
+    case 1: return vals.reduce((x,y) => x+y, 0) !== t;
+    case 3: return vals.reduce((x,y) => x*y, 1) !== t;
+    case 2: return a - b !== t;
+    case 4: return a !== b*t;
+  }
+}
+function kMistake(){ for (let i = 0; i < KCELLS; i++) if (kConflict(i)) return true; for (let k = 0; k < kgame.n; k++) if (kCageBad(k)) return true; return false; }
+const kCount = val => kgame.value.filter(x => x === val).length;
+function kCheckSolved(){ for (let i = 0; i < KCELLS; i++) if (kgame.value[i] !== kgame.solution[i]) return false; kgame.solved = true; return true; }
+const kLabel = k => String(kgame.target[k]) + K_OPS[kgame.op[k]];
+
 // ---------------------------------------------------------------- 게임 공통 (curGame 기준)
 let curGame = store.get('sticky-last') || 0;
-const CG = () => curGame === 0 ? game : fgame;
-const CST = () => curGame === 0 ? stats : fstats;
-const gTitle = () => curGame === 0 ? '스도쿠' : '후토시키';
-const gIcon = () => curGame === 0 ? ICONS.sudoku : ICONS.futoshiki;
-const gPlay = () => curGame === 0 ? 'Sudoku' : 'Futoshiki';
-const gSave = () => curGame === 0 ? saveGame() : fSave();
-const gNew = lv => curGame === 0 ? newGame(lv) : fNewGame(lv);
+const CG = () => [game, fgame, kgame][curGame];
+const CST = () => [stats, fstats, kstats][curGame];
+const gTitle = () => ['스도쿠','후토시키','켄켄'][curGame];
+const gIcon = () => [ICONS.sudoku, ICONS.futoshiki, ICONS.kenken][curGame];
+const gPlay = () => ['Sudoku','Futoshiki','Kenken'][curGame];
+const gSave = () => [saveGame, fSave, kSave][curGame]();
+const gNew = lv => [newGame, fNewGame, kNewGame][curGame](lv);
 
 // ---------------------------------------------------------------- 화면 상태
 let screen = 'Home', sel = -1, cursor = -1, memoMode = false, pendingNew = -1, enterMs = 0, powered = true;
 const STATUS_H = 46;
-const isPlay = (s = screen) => s === 'Sudoku' || s === 'Futoshiki';
+const isPlay = (s = screen) => s === 'Sudoku' || s === 'Futoshiki' || s === 'Kenken';
 function elapsedSec(){ const g = CG(); return g.elapsed + (isPlay() && !g.solved ? Math.floor((Date.now()-enterMs)/1000) : 0); }
 function pauseTimer(){ const g = CG(); if (isPlay() && g.active && !g.solved){ g.elapsed += Math.floor((Date.now()-enterMs)/1000); enterMs = Date.now(); } }
 
@@ -341,7 +479,7 @@ function buildItems(){
   else if (screen === 'PuzzleList'){
     itemH = 92; itemGap = 14;
     items = [ {l:'스도쿠', s: game.active && !game.solved ? LEVEL_NAMES[game.level]+' 진행 중' : '', en:true, ic:ICONS.sudoku},
-              {l:'후토시키', s: fgame.active && !fgame.solved ? LEVEL_NAMES[fgame.level]+' 진행 중' : '', en:true, ic:ICONS.futoshiki}, {l:'켄켄', s:'준비 중', en:false, ic:ICONS.kenken} ];
+              {l:'후토시키', s: fgame.active && !fgame.solved ? LEVEL_NAMES[fgame.level]+' 진행 중' : '', en:true, ic:ICONS.futoshiki}, {l:'켄켄', s: kgame.active && !kgame.solved ? LEVEL_NAMES[kgame.level]+' 진행 중' : '', en:true, ic:ICONS.kenken} ];
   } else if (screen === 'Settings'){
     itemH = 92; itemGap = 14;
     items = [{l:'시간 맞추기',s:'폰 시간 사용',en:true},{l:'화면 깨끗하게',s:'잔상 지우기',en:true},{l:'터치 확인',s:'누른 곳 표시',en:true},{l:'전원 끄기',s:'▲▼ 함께 3초도 됨',en:true}];
@@ -558,11 +696,11 @@ function drawFutoBoard(){
   }
 }
 const fPadRect = k => [PAD.x + (k%4)*(FPAD.w+PAD.gap), FPAD.y + ((k/4)|0)*(FPAD.h+PAD.gap), k === 6 ? FPAD.w*2+PAD.gap : FPAD.w];
-function drawFutoPad(){
+function drawFutoPad(cnt = fCount){
   fillRect(0,FPAD.y-4,W,FACT_Y+ACT_H+4-(FPAD.y-4),WHITE);
   for (let k = 0; k < 7; k++){
     const [x,y,w] = fPadRect(k);
-    if (k < 6){ box(x,y,w,FPAD.h,false,8,2); font('CellBold'); text(String(k+1), x+w/2, y+FPAD.h/2, 'MC'); if (fCount(k+1) >= FN) fillRect(x+20, y+FPAD.h/2, w-40, 3, BLACK); }
+    if (k < 6){ box(x,y,w,FPAD.h,false,8,2); font('CellBold'); text(String(k+1), x+w/2, y+FPAD.h/2, 'MC'); if (cnt(k+1) >= FN) fillRect(x+20, y+FPAD.h/2, w-40, 3, BLACK); }
     else { box(x,y,w,FPAD.h,memoMode,8,2); font('Ui'); text('메모', x+w/2, y+FPAD.h/2, 'MC', memoMode ? WHITE : BLACK); }
   }
   font('Ui');
@@ -599,9 +737,86 @@ function futoTap(x,y){
   if (y >= FACT_Y && y < FACT_Y+ACT_H) for (let k = 0; k < 3; k++){ const bx = PAD.x + k*(ACT_W+PAD.gap); if (x >= bx && x < bx+ACT_W){ futoAction(k); return; } }
 }
 
+
+// 켄켄 화면: 칸 72px, 묶음 경계는 굵은 선, 묶음 첫 칸 왼쪽 위에 목표 수와 계산
+const KC = 72, KB_W = KN*KC, KBX = (W - KB_W)/2, KBY = 90;
+const kX = c => KBX + c*KC, kY = r => KBY + r*KC;
+function drawKenInfo(){
+  fillRect(0,STATUS_H,W,KBY-STATUS_H-2,WHITE);
+  font('Small'); const my = (STATUS_H+KBY)/2;
+  text(LEVEL_NAMES[kgame.level] + (memoMode ? ' · 메모 켬' : ''), 18, my, 'ML');
+  if (kMistake()) text('틀린 곳 있음', W/2+30, my, 'MC');
+  text(Math.floor(elapsedSec()/60)+'분', W-18, my, 'MR');
+}
+function drawKenCell(i){
+  const x = kX(i%KN), y = kY((i/KN)|0), selected = i === cursor, fg = selected ? WHITE : BLACK;
+  fillRect(x+2,y+2,KC-3,KC-3,WHITE);
+  if (selected) fillRect(x+4,y+4,KC-7,KC-7,BLACK);
+  const v = kgame.value[i];
+  if (v && !selected && cursor >= 0 && kgame.value[cursor] === v){
+    ctx.fillStyle = BLACK;
+    for (let py = y+30; py < y+KC-4; py += 2) for (let px = x+5 + (((py-y)/2|0)%2)*2; px < x+KC-4; px += 4) ctx.fillRect(px, py, 1, 1);
+  }
+  const k = kgame.cage[i];
+  if (kgame.cage.indexOf(k) === i){
+    font('Label'); const s = kLabel(k);
+    if (kCageBad(k)){ const w = ctx.measureText(s).width; fillRect(x+4, y+4, w+6, 24, fg); text(s, x+7, y+5, 'TL', selected ? BLACK : WHITE); }
+    else text(s, x+7, y+5, 'TL', fg);
+  }
+  if (v){
+    font('Cell'); text(String(v), x+KC/2+1, y+46, 'MC', fg);
+    if (kConflict(i)){ ctx.strokeStyle = fg; ctx.lineWidth = 3; ctx.strokeRect(x+KC/2-20.5, y+27.5, 42, 38); }
+  } else if (kgame.notes[i]){
+    font('Note');
+    for (let n = 1; n <= KN; n++) if (kgame.notes[i] & (1<<n)) text(String(n), x+16+((n-1)%3)*20, y+40+(((n-1)/3)|0)*18, 'MC', fg);
+  }
+}
+function drawKenBoard(){
+  fillRect(KBX-3, KBY-3, KB_W+6, KB_W+6, WHITE);
+  for (let i = 0; i < KCELLS; i++) drawKenCell(i);
+  // 가는 칸 선
+  for (let k = 1; k < KN; k++){ fillRect(KBX+k*KC, KBY, 1, KB_W, BLACK); fillRect(KBX, KBY+k*KC, KB_W, 1, BLACK); }
+  // 묶음 경계 (굵게)
+  for (let r = 0; r < KN; r++) for (let c = 0; c < KN; c++){
+    const i = r*KN+c;
+    if (c < KN-1 && kgame.cage[i] !== kgame.cage[i+1]) fillRect(kX(c+1)-2, kY(r)-2, 4, KC+4, BLACK);
+    if (r < KN-1 && kgame.cage[i] !== kgame.cage[i+KN]) fillRect(kX(c)-2, kY(r+1)-2, KC+4, 4, BLACK);
+  }
+  // 바깥 테두리
+  fillRect(KBX-3, KBY-3, KB_W+6, 4, BLACK); fillRect(KBX-3, KBY+KB_W-1, KB_W+6, 4, BLACK);
+  fillRect(KBX-3, KBY-3, 4, KB_W+6, BLACK); fillRect(KBX+KB_W-1, KBY-3, 4, KB_W+6, BLACK);
+}
+function drawKen(){ clear(); drawStatus('켄켄'); drawKenInfo(); drawKenBoard(); drawFutoPad(kCount); if (kgame.solved) drawSolvedBanner(); }
+function refreshKenBody(){
+  drawKenInfo(); drawKenBoard(); drawFutoPad(kCount);
+  let just = false;
+  if (!kgame.solved && kCheckSolved()){ kgame.elapsed += Math.floor((Date.now()-enterMs)/1000); just = true; kRecordSolve(kgame.level, kgame.elapsed); }
+  if (kgame.solved) drawSolvedBanner();
+  present(just ? 'full' : 'part');
+  kSave();
+}
+function kenAction(k){
+  if (k === 2){ go('GameHome'); return; }
+  if (k === 0 ? (cursor >= 0 && kClear(cursor)) : kUndo()) refreshKenBody();
+}
+function kenTap(x,y){
+  if (kgame.solved){ go('GameHome'); return; }
+  if (x >= KBX && x < KBX+KB_W && y >= KBY && y < KBY+KB_W){ cursor = ((y-KBY)/KC|0)*KN + ((x-KBX)/KC|0); drawKenBoard(); present('part'); return; }
+  for (let k = 0; k < 7; k++){
+    const [px,py,pw] = fPadRect(k);
+    if (x >= px && x < px+pw && y >= py && y < py+FPAD.h){
+      if (k === 6){ memoMode = !memoMode; drawKenInfo(); drawFutoPad(kCount); present('part'); return; }
+      if (cursor < 0) return;
+      if (memoMode ? kToggleNote(cursor,k+1) : kSetValue(cursor,k+1)) refreshKenBody();
+      return;
+    }
+  }
+  if (y >= FACT_Y && y < FACT_Y+ACT_H) for (let k = 0; k < 3; k++){ const bx = PAD.x + k*(ACT_W+PAD.gap); if (x >= bx && x < bx+ACT_W){ kenAction(k); return; } }
+}
+
 // ---------------------------------------------------------------- 전환
 function drawCurrent(){
-  ({ Home:drawHome, Menu:drawList, PuzzleList:drawList, Settings:drawList, Weather:drawWeather, GameHome:drawGameHome, Sudoku:drawSudoku, Futoshiki:drawFuto, TouchTest:drawTouchTest })[screen]();
+  ({ Home:drawHome, Menu:drawList, PuzzleList:drawList, Settings:drawList, Weather:drawWeather, GameHome:drawGameHome, Sudoku:drawSudoku, Futoshiki:drawFuto, Kenken:drawKen, TouchTest:drawTouchTest })[screen]();
 }
 function leaveSudoku(){ if (isPlay()){ pauseTimer(); gSave(); } }
 function go(s, kind='screen'){
@@ -625,7 +840,7 @@ function activate(i){
   if (i < 0 || i >= items.length || !items[i].en) return;
   if (screen === 'Menu') go(['Home','Weather','PuzzleList','Settings'][i]);
   else if (screen === 'PuzzleList'){
-    if (i <= 1){ curGame = i; go('GameHome'); }
+    if (i <= 2){ curGame = i; go('GameHome'); }
   } else if (screen === 'Settings'){
     if (i === 0){ message('웹 미리보기는 폰 시간을 씁니다'); setTimeout(() => go('Settings'), 1400); }
     else if (i === 1){ drawCurrent(); present('full'); }
@@ -678,6 +893,7 @@ function onTap(x,y){
   if (y < STATUS_H){ back(); return; }
   if (screen === 'Sudoku'){ sudokuTap(x,y); return; }
   if (screen === 'Futoshiki'){ futoTap(x,y); return; }
+  if (screen === 'Kenken'){ kenTap(x,y); return; }
   if (screen === 'GameHome'){ for (let i = 0; i < 4; i++){ const [bx,by,bw,bh] = shRect(i); if (x >= bx && x < bx+bw && y >= by && y < by+bh){ shActivate(i); return; } } return; }
   if (['Menu','PuzzleList','Settings'].includes(screen))
     for (let i = 0; i < items.length; i++){ const iy = itemY(i); if (x >= LIST.x && x < LIST.x+LIST.w && y >= iy && y < iy+itemH){ activate(i); return; } }
@@ -690,6 +906,7 @@ function onButton(btn, long){
   else if (['Menu','PuzzleList','Settings'].includes(screen)){ if (btn === 'up') moveSel(-1); else if (btn === 'down') moveSel(1); else activate(sel); }
   else if (screen === 'Sudoku'){ if (btn === 'up') sudokuAction(1); else if (btn === 'down') sudokuAction(0); else go('GameHome'); }
   else if (screen === 'Futoshiki'){ if (btn === 'up') futoAction(1); else if (btn === 'down') futoAction(0); else go('GameHome'); }
+  else if (screen === 'Kenken'){ if (btn === 'up') kenAction(1); else if (btn === 'down') kenAction(0); else go('GameHome'); }
   else if (screen === 'GameHome'){ if (btn === 'up') shMoveSel(-1); else if (btn === 'down') shMoveSel(1); else shActivate(sel); }
   else if (btn === 'ok') go(screen === 'TouchTest' ? 'Settings' : 'Menu');
 }
@@ -750,13 +967,13 @@ setInterval(() => {
   const d = new Date(), m = d.getHours()*60 + d.getMinutes();
   if (m === lastMin) return; lastMin = m;
   if (screen === 'Home') drawHomeTop();
-  else if (screen !== 'TouchTest'){ drawStatus(titleOf()); if (screen === 'Sudoku') drawSudokuInfo(); if (screen === 'Futoshiki') drawFutoInfo(); }
+  else if (screen !== 'TouchTest'){ drawStatus(titleOf()); if (screen === 'Sudoku') drawSudokuInfo(); if (screen === 'Futoshiki') drawFutoInfo(); if (screen === 'Kenken') drawKenInfo(); }
   present('part');
 }, 1000);
 document.addEventListener('visibilitychange', () => { if (document.hidden){ pauseTimer(); if (isPlay()) gSave(); } else if (isPlay()) enterMs = Date.now(); });
 
 applySize();
-Promise.all(['24px G11','30px G14','48px G11B','16px G7'].map(f => document.fonts.load(f))).catch(()=>{}).then(() => {
+Promise.all(['24px G11','30px G14','48px G11B','16px G7','22px G11B'].map(f => document.fonts.load(f))).catch(()=>{}).then(() => {
   lastMin = new Date().getHours()*60 + new Date().getMinutes();
   drawHome(); present('full');
 });
